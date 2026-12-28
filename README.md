@@ -29,3 +29,7 @@ Para instalarla en un móvil hace falta servirla por HTTPS.
 ## Publicación
 
 `./despliegue/subir.sh` publica en https://horarios.andresmartinezsoto.eu (contenedor `railboard-horarios`, puerto local 8090, importación cada 24 h). El sitio Apache (`despliegue/apache.conf`) y el certificado se instalan una vez.
+
+## Licencia
+
+El código está bajo licencia [MIT](LICENSE). `web/led/` deriva de destinoteca y conserva [su licencia](web/led/LICENSE). Los horarios no forman parte del repositorio: son de Renfe y de Ferrocarrils de la Generalitat de Catalunya, con licencia CC BY 4.0.
