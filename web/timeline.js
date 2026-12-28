@@ -1,0 +1,18 @@
+/** Dónde debería estar el tren según el horario: parado en `at`, o camino de la parada `next`. */
+export function progress(stops, now) {
+  const when = (iso, fallback) => Date.parse(iso ?? fallback);
+  // Un minuto de margen: el horario da minutos enteros y llegada y salida suelen coincidir.
+  const next = stops.findIndex((s) => when(s.departure, s.arrival) + 60000 > now);
+  if (next < 0) return { state: "arrived", at: stops.length - 1, next: stops.length };
+  const arrival = when(stops[next].arrival, stops[next].departure);
+  if (next === 0) return now >= arrival ? { state: "stopped", at: 0, next: 0 } : { state: "waiting", at: -1, next: 0 };
+  return now >= arrival ? { state: "stopped", at: next, next } : { state: "moving", at: -1, next };
+}
+
+export function progressText(stops, p, clock) {
+  const first = stops[0], last = stops.at(-1);
+  if (p.state === "waiting") return `Sale de ${first.name} a las ${clock(first.departure ?? first.arrival)}`;
+  if (p.state === "arrived") return `Recorrido terminado en ${last.name}`;
+  if (p.state === "stopped") return `Según horario, en ${stops[p.at].name}`;
+  return `Según horario, entre ${stops[p.next - 1].name} y ${stops[p.next].name}`;
+}

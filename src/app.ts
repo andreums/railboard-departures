@@ -1,0 +1,65 @@
+import { readFile } from "node:fs/promises";
+import { createServer, type ServerResponse } from "node:http";
+import type { DatabaseSync } from "node:sqlite";
+import { departures, hasData, loadedSources, searchStations, tripDetail } from "./queries.ts";
+import { isDate } from "./time.ts";
+import type { Platforms } from "./platforms.ts";
+
+const WEB = new URL("../web/", import.meta.url);
+const FILES: Record<string, string> = {
+  "index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "cache.js": "text/javascript; charset=utf-8",
+  "styles.css": "text/css; charset=utf-8", "badges.js": "text/javascript; charset=utf-8", "panel.js": "text/javascript; charset=utf-8",
+  "frame.js": "text/javascript; charset=utf-8", "platforms.js": "text/javascript; charset=utf-8", "tft.js": "text/javascript; charset=utf-8", "rows.js": "text/javascript; charset=utf-8", "timeline.js": "text/javascript; charset=utf-8", "board-mobile.js": "text/javascript; charset=utf-8", ...Object.fromEntries(["def", "defects", "font", "geometry", "labels", "marquee", "proportional", "render", "svg", "ticker"].map((n) => [`led/${n}.js`, "text/javascript; charset=utf-8"])), "sw.js": "text/javascript; charset=utf-8",
+  "manifest.webmanifest": "application/manifest+json", "icon-192.png": "image/png", "icon-512.png": "image/png",
+};
+
+function json(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
+}
+
+export function createApp(db: DatabaseSync, platforms: Platforms = async () => ({})) {
+  return createServer(async (req, res) => {
+    try {
+      if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method_not_allowed" });
+      const url = new URL(req.url ?? "/", "http://local");
+      const path = url.pathname;
+      if (path.startsWith("/api/")) {
+        if (!hasData(db)) return json(res, 503, { error: "no_data" });
+        if (path === "/api/sources") return json(res, 200, { sources: loadedSources(db) });
+        if (path === "/api/stations") return json(res, 200, searchStations(db, (url.searchParams.get("q") ?? "").slice(0, 80)));
+        let m = /^\/api\/stations\/([^/]+)\/departures$/.exec(path);
+        if (m) {
+          const raw = url.searchParams.get("from");
+          // Exige offset explícito. Un «+» sin codificar llega como espacio.
+          const from = raw === null ? Date.now() : /(Z|[+-]\d\d:\d\d)$/.test(raw.replace(" ", "+")) ? Date.parse(raw.replace(" ", "+")) : NaN;
+          const limit = Number(url.searchParams.get("limit") ?? 50);
+          if (Number.isNaN(from) || !Number.isInteger(limit) || limit < 1 || limit > 2000) return json(res, 400, { error: "bad_request" });
+          const out = departures(db, decodeURIComponent(m[1]), from, limit);
+          return out ? json(res, 200, out) : json(res, 404, { error: "station_not_found" });
+        }
+        m = /^\/api\/stations\/([^/]+)\/platforms$/.exec(path);
+        if (m) return json(res, 200, { platforms: await platforms(decodeURIComponent(m[1])) });
+        m = /^\/api\/trips\/([^/]+)$/.exec(path);
+        if (m) {
+          const date = url.searchParams.get("serviceDate") ?? "";
+          if (!isDate(date)) return json(res, 400, { error: "bad_request" });
+          const out = tripDetail(db, decodeURIComponent(m[1]), date);
+          return out ? json(res, 200, out) : json(res, 404, { error: "trip_not_found" });
+        }
+        return json(res, 404, { error: "not_found" });
+      }
+      // Las rutas de la aplicación (/estacion/…, /tren/…) devuelven la misma página.
+      const name = path.slice(1);
+      const file = Object.hasOwn(FILES, name) ? name : /\.[a-z0-9]+$/i.test(name) ? null : "index.html";
+      if (!file) return json(res, 404, { error: "not_found" });
+      const body = await readFile(new URL(file, WEB));
+      res.writeHead(200, { "content-type": FILES[file], "cache-control": "no-cache" });
+      res.end(body);
+    } catch (e) {
+      if (e instanceof URIError) return json(res, 400, { error: "bad_request" });
+      console.error(e);
+      json(res, 500, { error: "internal" });
+    }
+  });
+}

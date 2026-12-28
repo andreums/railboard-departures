@@ -1,0 +1,107 @@
+/* Estilo de los monitores actuales de ADIF: azul marino en filas alternas y cabecera verde menta. */
+:root { color-scheme: dark; --bg:#0d1f42; --card:#0d1f42; --alt:#182f58; --field:#1d3663; --ink:#fff; --dim:#b9c6dc; --line:#2c4775; --mint:#c3efdc; --navy:#0d1f42; --accent:#ff8a7a; --mark:#2f5590; --soon:#5fe0b0;
+  --font:"Instrument Sans",Inter,system-ui,-apple-system,"Segoe UI",sans-serif; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.4 var(--font); background:var(--bg); color:var(--ink); }
+header { background:var(--mint); color:var(--navy); padding:calc(env(safe-area-inset-top) + 10px) 12px 10px; }
+header a { color:var(--navy); font-weight:800; text-decoration:none; font-size:1.4rem; }
+main { max-width:720px; margin:0 auto; padding:16px 16px calc(env(safe-area-inset-bottom) + 24px); }
+h1 { font-size:1.35rem; line-height:1.2; margin:4px 0; } h2 { font-size:1.1rem; margin:0; }
+.dim { color:var(--dim); font-size:.9rem; }
+input, button, .button { font:inherit; color:inherit; background:var(--field); border:1px solid var(--line); border-radius:10px; min-height:44px; padding:8px 12px; }
+input[type=search] { width:100%; }
+button, .button { cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; }
+ul, ol { list-style:none; margin:12px 0; padding:0; }
+li.row { background:var(--card); }
+li.row:nth-child(even) { background:var(--alt); }
+li.row > a, li.row > div { display:grid; grid-template-columns:auto auto 1fr auto; gap:10px; align-items:center; padding:12px; color:inherit; text-decoration:none; min-height:56px; font-size:1.2rem; }
+ul.plain li.row > a { display:block; }
+.badge { width:50px; height:27px; vertical-align:middle; flex:none; }
+.time { font-variant-numeric:tabular-nums; font-weight:600; font-size:1.3rem; }
+.via { font-weight:600; white-space:nowrap; }
+.block { margin:16px 0; }
+.head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.when { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.notice { border-left:4px solid var(--accent); background:var(--field); padding:10px 12px; margin:12px 0; }
+[hidden] { display: none !important; }
+footer { max-width:720px; margin:0 auto; padding:0 16px 24px; color:var(--dim); font-size:.8rem; } footer a { color:inherit; }
+
+/* Fila de tren: hora o cuenta atrás, línea y destino, paradas, número y vía. */
+li.train > a, button.train { display:grid; grid-template-columns:5.1rem minmax(0,1fr) auto; grid-template-areas:"eta main via"; gap:0 10px; align-items:start; width:100%; padding:9px 10px; min-height:66px; border:0; border-radius:0; background:transparent; color:inherit; text-align:left; text-decoration:none; font:inherit; cursor:pointer; }
+.eta { grid-area:eta; font-size:1.5rem; font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; line-height:1.35; }
+.main { grid-area:main; display:flex; flex-direction:column; min-width:0; }
+.dest { display:flex; align-items:center; gap:8px; font-size:1.45rem; font-weight:500; line-height:1.35; }
+.dest > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.stops { overflow:hidden; white-space:nowrap; color:var(--dim); font-size:.98rem; font-weight:500; }
+.stops > span { display:inline-block; }
+.stops.run > span { animation:stops var(--t,12s) linear infinite alternate; }
+@keyframes stops { 0%, 12% { transform:translateX(0); } 88%, 100% { transform:translateX(var(--shift,0)); } }
+@media (prefers-reduced-motion: reduce) { .stops.run > span { animation:none; } }
+.side { grid-area:via; display:flex; flex-direction:column; align-items:flex-end; min-width:2.6rem; }
+.side .via { font-size:1.7rem; line-height:1.15; min-height:1.15em; }
+.num { color:var(--dim); font-size:.8rem; font-variant-numeric:tabular-nums; }
+
+/* Recorrido del tren como línea de tiempo. */
+.where { font-weight:600; margin-block:8px 0; }
+.stop { background:var(--card); }
+.stop:nth-child(even) { background:var(--alt); }
+.stop > a { display:grid; grid-template-columns:4.6rem 22px 1fr auto; gap:12px; align-items:center; min-height:58px; padding:0 12px; color:inherit; text-decoration:none; font-size:1.15rem; }
+.rail { position:relative; align-self:stretch; }
+.rail::before { content:""; position:absolute; left:8px; width:6px; top:0; bottom:0; background:var(--route); }
+.stop:first-child .rail::before { top:50%; }
+.stop:last-child .rail::before { bottom:50%; }
+.rail::after { content:""; position:absolute; left:4px; top:calc(50% - 7px); width:14px; height:14px; border-radius:50%; background:var(--navy); border:3px solid var(--route); }
+.stop:first-child .rail::after, .stop:last-child .rail::after { left:1px; top:calc(50% - 10px); width:20px; height:20px; border-width:5px; }
+.stop.past > a > * { opacity:.45; }
+.stop.selected { background:var(--mark); }
+/* El tren: sobre su parada, o entre la anterior y la siguiente. */
+.stop.here .rail::after { left:0; top:calc(50% - 11px); width:22px; height:22px; background:var(--ink); border-width:4px; }
+.stop.coming { position:relative; }
+.stop.coming::before { content:"▼"; position:absolute; z-index:1; top:-13px; left:calc(24px + 4.6rem); width:22px; height:22px; border-radius:50%; background:var(--ink); color:var(--navy); border:2px solid var(--route); font-size:10px; line-height:18px; text-align:center; }
+
+/* Panel a pantalla completa. */
+.on-panel header, .on-panel footer { display:none; }
+.panel { position:fixed; inset:0; background:var(--navy); color:#fff; display:flex; flex-direction:column; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.panel .tools { order:2; display:flex; gap:12px; align-items:center; justify-content:space-between; padding:6px 10px; font-size:.85rem; background:#08152f; }
+.panel .tools .button, .panel .tools button { min-height:36px; }
+.panel .board { flex:1; min-height:0; }
+.panel .board > svg { cursor:pointer; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .panel .tools { position:absolute; inset:auto 8px 6px auto; background:none; padding:0; }
+  .panel .tools > * { opacity:.75; }
+}
+.tft { height:100%; display:flex; flex-direction:column; overflow:hidden; }
+.tft-head { display:flex; align-items:center; gap:10px; padding:8px 10px; background:var(--mint); color:var(--navy); }
+.tft-head h1 { margin:0; font-size:1.7rem; font-weight:800; line-height:1.1; }
+.tft-where { flex:1; min-width:0; font-size:.95rem; font-weight:600; line-height:1.15; }
+.tft-where small { display:block; font-weight:500; opacity:.75; }
+.tft-clock { font-size:1.9rem; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.tft-clock small { font-size:1rem; }
+.tft-rows { flex:1; min-height:0; overflow-y:auto; }
+.tft-rows > .train:nth-child(even) { background:var(--alt); }
+.tft-note { padding:8px 10px; background:var(--field); font-weight:600; }
+
+@media (orientation: landscape) {
+  button.train, li.train > a { grid-template-columns:6rem minmax(0,1fr) 4rem 3.2rem; grid-template-areas:"eta main num via"; }
+  .side { display:contents; }
+  .side .via { grid-area:via; justify-self:end; }
+  .side .num { grid-area:num; font-size:1.05rem; align-self:center; }
+}
+
+/* Móvil: listas de borde a borde. */
+@media (max-width: 640px) {
+  main { padding-inline:0; }
+  main :is(h1, p, .head, .when, .notice), main > .button, main > input { margin-inline:12px; }
+  main :is(.head h1, .notice p) { margin-inline:0; }
+  main > input[type=search] { width:calc(100% - 24px); }
+}
+
+/* En vertical los destinos largos pasan a dos líneas y la estación va bajo el título. */
+@media (orientation: portrait) {
+  .dest { align-items:flex-start; font-size:1.3rem; }
+  .dest > span { white-space:normal; line-height:1.15; padding-top:2px; }
+  .tft-head { flex-wrap:wrap; row-gap:2px; }
+  .tft-head h1 { flex:1; }
+  .tft-where { order:3; flex-basis:100%; }
+  .tft-where small { display:inline; margin-left:6px; }
+}

@@ -1,0 +1,110 @@
+/** Panel de salidas a pantalla completa. Devuelve la función que lo desmonta. */
+import { fromInstant } from "./cache.js";
+import { mobileRowAt, mountMobile, rowsFor } from "./board-mobile.js";
+import { rowAt } from "./led/geometry.js";
+import { boardFrame } from "./frame.js";
+import { AMBER, DEFAULT_ADIF_OPTIONS } from "./led/def.js";
+import { mount } from "./led/render.js";
+import { FrameTicker } from "./led/ticker.js";
+import { fetchPlatforms, platformOf } from "./platforms.js";
+import { mountTft } from "./tft.js";
+
+const ORANGE = "#ff6a1c"; // València Estació del Nord
+const LANGUAGE = { "40": "va", "41": "va", "51": "ca", "60": "eu", "61": "eu", "46": "gl" };
+
+export function mountPanel(host, { id, load, today, addDay, stamp, pick, style = "tft" }) {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const orange = id === "renfe:65000";
+  const options = { ...DEFAULT_ADIF_OPTIONS, mode: "departures", color: orange ? ORANGE : AMBER,
+    wideColor: orange ? ORANGE : DEFAULT_ADIF_OPTIONS.wideColor, regional: "", wideScroll: !still };
+  // En vertical, el tablero de móvil; apaisado, el de estación. Al girar se cambia uno por otro.
+  const upright = matchMedia("(orientation: portrait)");
+  let current = options, last = null, data = null, board;
+  const build = () => {
+    board?.destroy();
+    board = style === "tft" ? mountTft(host, current, { pick })
+      : (upright.matches ? mountMobile : mount)(host, current, { ticker: new FrameTicker() });
+    if (last) board.setFrame(last, data);
+  };
+  build();
+  // El TFT se adapta solo al girar; el LED cambia de tablero.
+  if (style !== "tft") upright.addEventListener("change", build);
+  // Tocar una salida del tablero abre su recorrido.
+  let onBoard = [];
+  const tap = (e) => {
+    const svg = host.querySelector("svg"), matrix = svg?.getScreenCTM();
+    if (!matrix) return;
+    const { y } = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+    const row = (upright.matches ? mobileRowAt : rowAt)(y);
+    // En pantallas bajas el tablero móvil pinta menos de siete filas: debajo ya son los avisos.
+    if (upright.matches && row >= rowsFor(host.clientWidth, host.clientHeight)) return;
+    const departure = onBoard[row];
+    if (departure) pick(departure);
+  };
+  if (style !== "tft") host.addEventListener("click", tap);
+  let days = [], station = "", savedAt = null, failed = "", fetched = 0, date = "", alive = true, busy = false, platforms = {}, asked = 0;
+
+  function paint() {
+    const list = [], now = Date.now() - 30000;
+    for (const data of days) list.push(...fromInstant(data, now).departures);
+    let notice;
+    if (failed) notice = failed;
+    else if (!days.length) notice = "CARGANDO";
+    else if (!list.length) notice = days[0].status === "out_of_coverage" ? "SIN HORARIO PUBLICADO" : "NO QUEDAN SALIDAS";
+    else if (savedAt) notice = still ? "DATOS GUARDADOS" : `${station} - HORARIO PROGRAMADO - DATOS GUARDADOS DEL ${stamp(savedAt)}`;
+    else notice = still ? "HORARIO PROGRAMADO" : `${station} - HORARIO PROGRAMADO / SCHEDULED TIMETABLE`;
+    const known = list.map((d) => ({ ...d, platform: platformOf(platforms, d) ?? d.platform }));
+    last = boardFrame(known, notice);
+    // El monitor solo avisa de lo anómalo; lo de siempre va en la cabecera.
+    const warning = failed ? "Sin conexión" : !days.length ? "Cargando…"
+      : !list.length ? (days[0].status === "out_of_coverage" ? "Sin horario publicado" : "No quedan salidas")
+      : savedAt ? `Sin conexión: datos guardados del ${stamp(savedAt)}` : "";
+    data = { list: known, station, warning };
+    board.setFrame(last, data);
+    onBoard = list.slice(0, 7);
+  }
+
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    try {
+      date = today();
+      const first = await load(id, date);
+      const next = await load(id, addDay(date)).catch(() => null); // para cuando se acaban las de hoy
+      if (!alive) return;
+      days = [first.data, ...(next ? [next.data] : [])];
+      station = first.data.station.name;
+      // El núcleo (y con él la segunda lengua) va en el código de los viajes, no en el de la estación.
+      const [source, trip] = days.flatMap((d) => d.departures)[0]?.tripId.split(":") ?? [];
+      if (trip) board.setOptions((current = { ...options, regional: source === "fgc" ? "ca" : LANGUAGE[trip.slice(0, 2)] ?? "" }));
+      savedAt = first.savedAt;
+      failed = "";
+    } catch (e) {
+      if (!alive) return;
+      failed = e.code === "station_not_found" ? "ESTACION NO DISPONIBLE" : "SIN CONEXION";
+      days = [];
+    } finally {
+      busy = false;
+      fetched = Date.now();
+    }
+    paint();
+  }
+
+  async function refreshPlatforms() {
+    asked = Date.now();
+    const next = await fetchPlatforms(id);
+    if (!alive) return;
+    platforms = next;
+    paint();
+  }
+
+  const timer = setInterval(() => {
+    if (Date.now() - asked >= 20000) refreshPlatforms();
+    if (today() !== date || Date.now() - fetched > (failed || savedAt ? 30000 : 600000)) refresh();
+    else paint();
+  }, 5000);
+  paint();
+  refresh();
+  refreshPlatforms();
+  return () => { alive = false; clearInterval(timer); upright.removeEventListener("change", build); host.removeEventListener("click", tap); board.destroy(); };
+}

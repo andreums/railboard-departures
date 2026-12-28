@@ -1,0 +1,5 @@
+﻿stop_id,stop_name ,stop_lat,stop_lon,location_type,parent_station,platform_code
+VAL,"València-Estació del Nord",39.4669,-0.3773,1,,
+VAL1,València Nord andén 1,39.4669,-0.3773,0,VAL,1
+XIR,Xirivella-Alqueries,39.4637,-0.4254,0,,
+BUN,Buñol ,39.4193,-0.7917,0,,
