@@ -1,5 +1,5 @@
 // Guarda la carcasa de la aplicación. Los horarios los guarda la propia app (cache.js).
-const CACHE = "railboard-v22";
+const CACHE = "railboard-v25";
 const SHELL = ["/", "/app.js", "/cache.js", "/styles.css", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/badges.js", "/panel.js", "/frame.js", "/platforms.js", "/tft.js", "/rows.js", "/icons.js", "/search.js", "/zones.js", "/live.js", "/timeline.js", "/board-mobile.js",
   ...["board", "def", "drum", "geometry", "render", "svg", "ticker", "words"].map((n) => `/solari/${n}.js`),
   ...["def", "defects", "font", "geometry", "labels", "marquee", "proportional", "render", "svg", "ticker"].map((n) => `/led/${n}.js`)];

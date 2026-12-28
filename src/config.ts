@@ -25,3 +25,5 @@ export const DELAY_FEEDS = [
   { source: "renfe", url: process.env.RAILBOARD_DELAYS ?? "https://gtfsrt.renfe.com/trip_updates.json" },
   { source: "renfeld", url: process.env.RAILBOARD_DELAYS_LD ?? "https://gtfsrt.renfe.com/trip_updates_LD.json" },
 ];
+/** Próximos trenes de Metrovalencia; vacía la variable para desactivarlo. */
+export const ARRIVALS_URL = process.env.RAILBOARD_ARRIVALS ?? "https://www.metrovalencia.es/wp-admin/admin-ajax.php";

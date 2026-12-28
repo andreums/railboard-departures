@@ -6,7 +6,7 @@ import { progress, progressText } from "./timeline.js";
 import { refreshRows, rowContent } from "./rows.js";
 import { icon } from "./icons.js";
 import { zoneOf } from "./zones.js";
-import { fetchDelays, liveOf, withDelays } from "./live.js";
+import { fetchArrivals, fetchDelays, liveOf, mergeArrivals, withDelays } from "./live.js";
 import { goingTo, nearest, recent, search, stationList, visited } from "./search.js";
 
 const app = document.getElementById("app");
@@ -90,7 +90,7 @@ const gone = (id) => h("div", { class: "notice" },
 const trainPath = (d, context) => `/tren/${encodeURIComponent(d.tripId)}?${new URLSearchParams({ fecha: d.serviceDate, parada: d.stopSequence, volver: context })}`;
 
 function departureRows(list, context) {
-  const ul = h("ul", {}, list.map((d) => h("li", { class: "row train" }, link(trainPath(d, context), {}, rowContent(d)))));
+  const ul = h("ul", {}, list.map((d) => h("li", { class: "row train" }, d.live ? h("div", {}, rowContent(d)) : link(trainPath(d, context), {}, rowContent(d)))));
   requestAnimationFrame(() => refreshRows(ul));
   return ul;
 }
@@ -189,7 +189,9 @@ function favoriteBlock(fav) {
       const date = today(zoneOf(fav.id));
       const { data, savedAt } = await dayTimetable(fav.id, date);
       const delays = /^renfe(ld)?:/.test(fav.id) && !savedAt ? await fetchDelays() : {};
-      const { status, departures } = fromInstant({ ...data, departures: withDelays(data.departures, delays) }, Date.now());
+      const found = fromInstant({ ...data, departures: withDelays(data.departures, delays) }, Date.now());
+      const departures = mergeArrivals(found.departures, savedAt ? [] : await fetchArrivals(fav.id));
+      const status = departures.length ? "ok" : found.status;
       body.replaceChildren(...[savedNotice(savedAt), departures.length ? departureRows(departures.slice(0, 3), "/?inicio=1") : h("p", { class: "dim" }, emptyText(status, date))].filter(Boolean));
       paintPlatforms(body, fav.id);
     } catch (e) {
@@ -228,8 +230,9 @@ function station(id, params) {
   app.replaceChildren(h("div", { class: "head" }, title, save),
     h("div", { class: "when" }, day, hour, chosen ? link(location.pathname, { class: "button" }, icon("clock"), "Ahora") : null), where, chips, body);
 
-  async function load() {
-    body.replaceChildren(loading());
+  /** `quiet` refresca sin vaciar la pantalla. */
+  async function load(quiet) {
+    if (quiet !== true) body.replaceChildren(loading()); // «Reintentar» pasa el evento
     try {
       const { data, savedAt } = await dayTimetable(id, date);
       if (n !== render) return;
@@ -248,19 +251,21 @@ function station(id, params) {
       const delays = live && !savedAt ? await fetchDelays() : {};
       if (n !== render) return;
       const found = fromInstant({ ...data, departures: withDelays(data.departures, delays) }, chosen ? instant(date, time, zoneOf(id)) : Date.now());
-      const { status } = found;
-      departures = found.departures;
+      const arrivals = chosen || savedAt ? [] : await fetchArrivals(id);
+      if (n !== render) return;
+      departures = mergeArrivals(found.departures, arrivals);
+      const status = departures.length ? "ok" : found.status;
       visited({ ...data.station, id });
       where.hidden = !departures.length;
       const lines = new Map(departures.map((d) => [d.line, d.color]));
       chips.replaceChildren(...(lines.size > 1 ? [...lines].sort(([a], [b]) => a.localeCompare(b, "es", { numeric: true })) : []).map(([name, color]) =>
-        h("button", { class: "chip", "aria-pressed": "false", onclick: (e) => {
+        h("button", { class: "chip", "aria-pressed": String(line === name), onclick: (e) => {
           line = line === name ? "" : name;
           for (const chip of chips.children) chip.setAttribute("aria-pressed", String(chip === e.currentTarget && line !== ""));
           filter();
         } }, badge(name, color))));
       body.replaceChildren(...[
-        h("p", { class: "dim" }, `${data.station.operator} · Horario programado${Object.keys(delays).length ? " con retrasos en tiempo real" : ""} · ${longDate(date)}`),
+        h("p", { class: "dim" }, `${data.station.operator} · Horario programado${Object.keys(delays).length ? " con retrasos en tiempo real" : arrivals.length ? " y llegadas en directo" : ""} · ${longDate(date)}`),
         savedNotice(savedAt),
         departures.length ? list : h("p", { class: "notice" }, emptyText(status, date)),
       ].filter(Boolean));
@@ -271,7 +276,12 @@ function station(id, params) {
     }
   }
   load();
-  const timer = setInterval(() => { if (document.visibilityState === "visible") { paintPlatforms(body, id); refreshRows(body); } }, 30000);
+  const timer = setInterval(() => {
+    if (document.visibilityState !== "visible") return;
+    if (id.startsWith("metrovalencia:") && !chosen) return load(true);
+    paintPlatforms(body, id);
+    refreshRows(body);
+  }, 30000);
   return () => clearInterval(timer);
 }
 
@@ -444,7 +454,7 @@ const BY = () => source("https://creativecommons.org/licenses/by/4.0/", "CC BY 4
 const day = (iso) => (iso ? iso.split("-").reverse().join("-") : "sin fecha");
 const FGV = () => source("https://www.fgv.es/transparencia/#open-data", "Open Data de FGV");
 const CREDITS = {
-  metrovalencia: (date) => ["Metrovalencia: ", FGV(), ", datos actualizados el ", day(date), "."],
+  metrovalencia: (date) => ["Metrovalencia: ", FGV(), ", datos actualizados el ", day(date), ". Llegadas en directo: ", source("https://www.metrovalencia.es", "metrovalencia.es"), "."],
   tramalacant: (date) => ["TRAM d'Alacant: ", FGV(), ", datos actualizados el ", day(date), "."],
   fgc: () => ["Ferrocarrils de la Generalitat de Catalunya (FGC), ", BY(), "."],
   euskotren: () => ["Euskotren: Open Data Euskadi (Moveuskadi), ", BY(), ", actualizado a diario."],

@@ -6,6 +6,7 @@ import { departures, hasData, loadedSources, searchStations, stationIndex, tripD
 import { isDate } from "./time.ts";
 import type { Platforms } from "./platforms.ts";
 import type { Delays } from "./delays.ts";
+import type { Arrivals } from "./arrivals.ts";
 
 const WEB = new URL("../web/", import.meta.url);
 const FILES: Record<string, string> = {
@@ -25,7 +26,7 @@ function json(res: ServerResponse, status: number, body: unknown) {
   res.end(gzip ? gzipSync(text) : text);
 }
 
-export function createApp(db: DatabaseSync, platforms: Platforms = async () => ({}), delays: Delays = async () => ({})) {
+export function createApp(db: DatabaseSync, platforms: Platforms = async () => ({}), delays: Delays = async () => ({}), arrivals: Arrivals = async () => []) {
   return createServer(async (req, res) => {
     try {
       if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method_not_allowed" });
@@ -49,6 +50,8 @@ export function createApp(db: DatabaseSync, platforms: Platforms = async () => (
         }
         m = /^\/api\/stations\/([^/]+)\/platforms$/.exec(path);
         if (m) return json(res, 200, { platforms: await platforms(decodeURIComponent(m[1])) });
+        m = /^\/api\/stations\/([^/]+)\/arrivals$/.exec(path);
+        if (m) return json(res, 200, { arrivals: await arrivals(decodeURIComponent(m[1])) });
         m = /^\/api\/trips\/([^/]+)$/.exec(path);
         if (m) {
           const date = url.searchParams.get("serviceDate") ?? "";

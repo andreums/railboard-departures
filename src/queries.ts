@@ -28,6 +28,10 @@ export const loadedSources = (db: DatabaseSync) => (db.prepare("SELECT source FR
 /** Fecha de los datos de cada operador; FGV pide mostrarla. */
 export const updatedDates = (db: DatabaseSync) => Object.fromEntries((db.prepare("SELECT s.source, v.updated FROM sources s JOIN versions v ON v.id = s.version WHERE v.updated IS NOT NULL")
   .all() as unknown as { source: string; updated: string }[]).map((r) => [r.source, r.updated]));
+export function isStation(db: DatabaseSync, stationId: string): boolean {
+  const r = resolve(db, stationId);
+  return Boolean(r && db.prepare("SELECT 1 FROM stops WHERE version = ? AND id = ? AND station = id").get(r.v.id, r.id));
+}
 export const hasData = (db: DatabaseSync) => Boolean(db.prepare("SELECT 1 FROM sources LIMIT 1").get());
 
 export function searchStations(db: DatabaseSync, q: string, limit = 20) {

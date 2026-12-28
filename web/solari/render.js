@@ -3,6 +3,11 @@
 // and contributors. Licencia MIT; ver web/solari/LICENSE.
 
 import { cp437, h, toDocument, toDom,            } from './svg.js';
+import { badgeSvg } from '../badges.js';
+
+/** railboard: la paleta del tren lleva la insignia de su línea o tipo, como «línea|#color». */
+const lineOf = (value) => String(value).split('|');
+const isLine = (flap, value) => flap.key === 't' && flap.kind === 'word' && String(value).includes('|');
 
 import { ALTERNATING,                                                      } from './def.js';
 import { cardFor, drumOf, fallbackOf, plateOf, textOf, PLATE,                           } from './drum.js';
@@ -97,7 +102,8 @@ function flapValue(flap      , row                       , drum          , fallb
   const value = row?.[flap.key] ?? '';
   switch (flap.kind) {
     case 'word':
-      return flap.key === 't' ? cardFor(drum, value, fallback) : fold(value).trim();
+      if (flap.key === 't') return value.includes('|') ? value : cardFor(drum, value, fallback);
+      return fold(value).trim();
     case 'char':
       return fold(value).padEnd(12).slice(0, 12)[flap.index] ?? ' ';
     case 'platform':
@@ -131,6 +137,10 @@ const BLINK_MS = 500;
 
 /** What is printed on a flap showing `value`, in board coordinates. The dot of an hour is low enough to be on its bottom half only. */
 function printed(flap      , value        , half      , pills       )          {
+  if (isLine(flap, value)) {
+    const [line, color] = lineOf(value);
+    return [h('image', { href: `data:image/svg+xml,${encodeURIComponent(badgeSvg(line, color))}`, x: flap.x + 0.5, y: flap.y + 0.6, width: flap.width - 1, height: FLAP.height - 1.2 })];
+  }
   if (flap.kind === 'word') {
     const plate = flap.key === 't' ? plateOf(value) : undefined;
     if (plate) return plate(flap.x, flap.y, flap.width, pills);
@@ -276,7 +286,7 @@ export function cardPreview(card        , pills       )        {
 
 export function describe(variant         , frame             )         {
   const rows = frame.rows
-    .map((row) => Object.entries(row).filter(([key, value]) => key !== 'l' && value).map(([, value]) => value).join(' '))
+    .map((row) => Object.entries(row).filter(([key, value]) => key !== 'l' && value).map(([key, value]) => (key === 't' ? lineOf(value)[0] : value)).join(' '))
     .filter(Boolean);
   return [TITLES[variant], ...rows].join(' · ');
 }

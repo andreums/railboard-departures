@@ -9,7 +9,7 @@ import { FrameTicker } from "./led/ticker.js";
 import { fetchPlatforms, platformOf } from "./platforms.js";
 import { mountTft } from "./tft.js";
 import { zoneOf } from "./zones.js";
-import { fetchDelays, withDelays } from "./live.js";
+import { fetchArrivals, fetchDelays, mergeArrivals, withDelays } from "./live.js";
 import { mountSolari } from "./solari/board.js";
 
 const ORANGE = "#ff6a1c"; // València Estació del Nord
@@ -46,11 +46,13 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
     if (departure) pick(departure);
   };
   if (style === "led") host.addEventListener("click", tap);
-  let days = [], station = "", savedAt = null, failed = "", fetched = 0, date = "", alive = true, busy = false, platforms = {}, delays = {}, asked = 0;
+  let days = [], station = "", savedAt = null, failed = "", fetched = 0, date = "", alive = true, busy = false, platforms = {}, delays = {}, arrivals = [], asked = 0;
 
   function paint() {
     const list = [], now = Date.now() - 30000;
     for (const data of days) list.push(...fromInstant({ ...data, departures: withDelays(data.departures, savedAt ? {} : delays) }, now).departures);
+    const direct = savedAt ? [] : arrivals.filter((a) => Date.parse(a.time) >= now);
+    list.splice(0, list.length, ...mergeArrivals(list, direct));
     let notice;
     if (failed) notice = failed;
     else if (!days.length) notice = "CARGANDO";
@@ -64,7 +66,7 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
     const warning = failed ? "Sin conexión" : !days.length ? "Cargando…"
       : !list.length ? (days[0].status === "out_of_coverage" ? "Sin horario publicado" : "No quedan salidas")
       : savedAt ? `Sin conexión: datos guardados del ${stamp(savedAt)}` : "";
-    data = { list: style === "tft" ? known : known.map((d) => (d.cancelled ? { ...d, destination: `SUPRIMIDO ${d.destination}` } : d.expected ? { ...d, time: d.expected } : d)), station, warning, live: !savedAt && Object.keys(delays).length > 0 };
+    data = { list: style === "tft" ? known : known.map((d) => (d.cancelled ? { ...d, destination: `SUPRIMIDO ${d.destination}` } : d.expected ? { ...d, time: d.expected } : d)), station, warning, live: !savedAt && Object.keys(delays).length > 0, direct: direct.length > 0 };
     board.setFrame(last, data);
     onBoard = list.slice(0, 7);
   }
@@ -97,10 +99,11 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
 
   async function refreshPlatforms() {
     asked = Date.now();
-    const [next, late] = await Promise.all([fetchPlatforms(id), /^renfe(ld)?:/.test(id) ? fetchDelays() : {}]);
+    const [next, late, soon] = await Promise.all([fetchPlatforms(id), /^renfe(ld)?:/.test(id) ? fetchDelays() : {}, fetchArrivals(id)]);
     if (!alive) return;
     platforms = next;
     delays = late;
+    arrivals = soon;
     paint();
   }
 

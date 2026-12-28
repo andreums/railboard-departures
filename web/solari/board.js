@@ -28,7 +28,7 @@ export function solariRows(width, height) {
 export function solariFrame(list, rows, now = Date.now()) {
   const out = list.slice(0, rows).map((d) => {
     const left = (Date.parse(d.time) - now) / 60000;
-    return { s: d.time.slice(11, 16), t: d.line.slice(0, 3),
+    return { s: d.time.slice(11, 16), t: `${d.line}|${d.color ?? ""}`,
       d: solariPlace(d.destination), v: String(d.platform ?? "").slice(0, 2), l: left <= 3 && left >= -1 ? "*" : "" };
   });
   while (out.length < rows) out.push({});

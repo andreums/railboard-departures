@@ -30,3 +30,32 @@ export function withDelays(departures, delays, now = Date.now()) {
     return live?.cancelled ? { ...d, cancelled: true } : late >= 2 ? { ...d, late, expected: shift(d.time, live.delay) } : d;
   });
 }
+
+export async function fetchArrivals(stationId) {
+  if (!stationId.startsWith("metrovalencia:")) return [];
+  try {
+    const res = await fetch(`/api/stations/${encodeURIComponent(stationId)}/arrivals`, { signal: AbortSignal.timeout(8000) });
+    return res.ok ? (await res.json()).arrivals : [];
+  } catch { return []; }
+}
+
+const same = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+const pair = (d) => `${d.line}|${same(d.destination)}`;
+const TOLERANCE = 4 * 60000;
+
+/**
+ * Los trenes en directo sustituyen a los programados de su misma línea y destino hasta donde llegan;
+ * de cada uno se toman el color y las paradas del horario.
+ */
+export function mergeArrivals(scheduled, arrivals) {
+  if (!arrivals.length) return scheduled;
+  const until = new Map();
+  const live = arrivals.map((a, i) => {
+    const like = scheduled.find((d) => pair(d) === pair(a));
+    const line = like ?? scheduled.find((d) => d.line === a.line);
+    until.set(pair(a), Math.max(until.get(pair(a)) ?? 0, Date.parse(a.time) + TOLERANCE));
+    return { ...a, color: line?.color, stops: like?.stops ?? [], tripId: `metrovalencia:live:${i}`, live: true };
+  });
+  const rest = scheduled.filter((d) => !(Date.parse(d.time) <= (until.get(pair(d)) ?? -1)));
+  return [...live, ...rest].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+}

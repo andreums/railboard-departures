@@ -21,6 +21,8 @@ import { eta, trainNumber } from "../web/rows.js";
 import { solariFrame, solariPlace, solariRows } from "../web/solari/board.js";
 import { goingTo, nearest, search } from "../web/search.js";
 import { stationIndex } from "../src/queries.ts";
+import { liveArrivals, parseArrivals } from "../src/arrivals.ts";
+import { mergeArrivals } from "../web/live.js";
 import { parseDelays } from "../src/delays.ts";
 import { withDelays } from "../web/live.js";
 import { platformOf } from "../web/platforms.js";
@@ -297,6 +299,26 @@ test("retrasos de Renfe: calculados contra el horario, supresiones y tren que si
     assert.equal(list[0].expected, "2099-12-31T08:37:00+01:00");
     assert.equal(fromInstant({ departures: list, status: "ok" }, now).departures.length, 1);
   });
+});
+
+test("Metrovalencia en directo: se lee la espera y sustituye al programado del mismo destino", async () => {
+  const item = (line: string, to: string, waits: string) => `<div class="item--proximos"><img alt="Línea ${line}"><div class="nombre-estacion">${to}</div>${waits}</div>`;
+  const now = Date.parse("2099-12-31T08:00:00+01:00");
+  const html = item("3", "Machado", '<span class="minutos c-negro">1 h</span><span class="minutos c-negro">5 min</span>') + item("5", "Aeroport", '<span class="minutos c-negro">2 min</span>');
+  const list = parseArrivals(html, now);
+  assert.deepEqual(list.map((a) => [a.line, a.destination, a.time.slice(11, 16)]), [["5", "Aeroport", "08:02"], ["3", "Machado", "09:05"]]);
+  const merged = mergeArrivals([
+    { line: "5", destination: "Aeroport", time: "2099-12-31T08:00:00+01:00", color: "#00f", stops: ["Colón"] },
+    { line: "5", destination: "Aeroport", time: "2099-12-31T08:20:00+01:00", color: "#00f", stops: [] },
+  ], [list[0]]);
+  assert.deepEqual(merged.map((d) => [d.time.slice(11, 16), Boolean(d.live), d.stops.length]), [["08:02", true, 1], ["08:20", false, 0]]);
+  let calls = 0;
+  const ask = liveArrivals("http://x", (id) => id === "metrovalencia:1", (async () => { calls++; return new Response(JSON.stringify({ html })); }) as typeof fetch, () => now);
+  assert.equal((await ask("metrovalencia:1")).length, 2);
+  await ask("metrovalencia:1");
+  assert.deepEqual(await ask("metrovalencia:999"), []);
+  assert.deepEqual(await ask("renfe:1"), []);
+  assert.equal(calls, 1);
 });
 
 const server = createApp(db);
