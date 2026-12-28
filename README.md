@@ -32,4 +32,6 @@ Para instalarla en un móvil hace falta servirla por HTTPS.
 
 ## Licencia
 
-El código está bajo licencia [MIT](LICENSE). `web/led/` deriva de destinoteca y conserva [su licencia](web/led/LICENSE). Los horarios no forman parte del repositorio: son de Renfe y de Ferrocarrils de la Generalitat de Catalunya, con licencia CC BY 4.0.
+Los iconos son de [Lucide](https://lucide.dev), licencia ISC ([texto](web/icons.LICENSE)).
+
+El código está bajo licencia [MIT](LICENSE). `web/led/` y `web/solari/` derivan de destinoteca y conservan su licencia ([LED](web/led/LICENSE), [Solari](web/solari/LICENSE)). Los horarios no forman parte del repositorio: son de Renfe y de Ferrocarrils de la Generalitat de Catalunya, con licencia CC BY 4.0.

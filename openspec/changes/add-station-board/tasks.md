@@ -12,6 +12,8 @@
 - [x] 2.6 Recorrido como línea de tiempo y rótulos de columna en el panel móvil.
 - [x] 2.7 Panel TFT moderno, con el LED como alternativa.
 - [x] 2.8 Estilo del monitor actual de ADIF por defecto en listas, panel y recorrido, con cuenta atrás y paradas intermedias.
+- [x] 2.9 Panel Solari de paletas con refresco fila a fila.
+- [x] 2.10 Iconos Lucide y navegación móvil: barra inferior, «atrás» en la cabecera y controles del panel.
 
 ## 3. Despliegue
 

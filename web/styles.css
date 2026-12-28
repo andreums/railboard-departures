@@ -105,3 +105,27 @@ li.train > a, button.train { display:grid; grid-template-columns:5.1rem minmax(0
   .tft-where { order:3; flex-basis:100%; }
   .tft-where small { display:inline; margin-left:6px; }
 }
+
+/* Navegación: cabecera fija con «atrás» y barra inferior al alcance del pulgar. */
+.icon { width:1.35em; height:1.35em; flex:none; }
+button, .button { gap:8px; justify-content:center; }
+.iconic { min-width:48px; }
+.iconic .icon { width:26px; height:26px; }
+.iconic[aria-pressed="true"] .icon { fill:var(--soon); color:var(--soon); }
+header { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:6px; }
+header .back { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; margin:-8px 0 -8px -8px; }
+header .back .icon { width:28px; height:28px; }
+body { padding-bottom:calc(env(safe-area-inset-bottom) + 68px); }
+#tabs { position:fixed; z-index:6; inset:auto 0 0 0; display:flex; background:#08152f; border-top:1px solid var(--line); padding-bottom:env(safe-area-inset-bottom); }
+#tabs a { flex:1; display:flex; flex-direction:column; align-items:center; gap:2px; padding:9px 0 8px; min-height:62px; color:var(--dim); text-decoration:none; font-size:.8rem; font-weight:600; }
+#tabs a[aria-current] { color:var(--soon); }
+#tabs .icon { width:24px; height:24px; }
+.on-panel #tabs { display:none; }
+.on-panel { padding-bottom:0; }
+/* Con el móvil girado, los botones del panel van en una columna y no tapan filas. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .panel { flex-direction:row; }
+  .panel .board { order:1; min-width:0; }
+  .panel .tools { position:static; order:2; flex-direction:column; justify-content:center; padding:4px; background:#08152f; }
+  .panel .tools > * { opacity:1; flex-direction:column; gap:2px; min-width:60px; font-size:.7rem; padding:6px 2px; }
+}

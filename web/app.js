@@ -4,6 +4,7 @@ import { mountPanel } from "./panel.js";
 import { fetchPlatforms, platformOf } from "./platforms.js";
 import { progress, progressText } from "./timeline.js";
 import { refreshRows, rowContent } from "./rows.js";
+import { icon } from "./icons.js";
 
 const app = document.getElementById("app");
 const ZONE = "Europe/Madrid";
@@ -135,6 +136,7 @@ function home(params) {
     } });
   app.replaceChildren(input, status, results);
   if (input.value) search(input.value);
+  if (params.has("foco")) input.focus();
   if (favs.length) app.append(h("h1", {}, "Guardadas"), ...favs.map(favoriteBlock));
 }
 
@@ -171,11 +173,10 @@ function station(id, params) {
   day.addEventListener("change", change);
   hour.addEventListener("change", change);
   const title = h("h1", {}, "Estación");
-  const save = h("button", { hidden: true });
+  const save = h("button", { class: "iconic", hidden: true });
   const body = h("div", {}, loading());
   app.replaceChildren(h("div", { class: "head" }, title, save),
-    h("div", { class: "when" }, day, hour, chosen ? link(location.pathname, { class: "button" }, "Ahora") : null,
-      link(`/panel/${encodeURIComponent(id)}`, { class: "button" }, "Panel")), body);
+    h("div", { class: "when" }, day, hour, chosen ? link(location.pathname, { class: "button" }, icon("clock"), "Ahora") : null), body);
 
   async function load() {
     body.replaceChildren(loading());
@@ -183,7 +184,13 @@ function station(id, params) {
       const { data, savedAt } = await dayTimetable(id, date);
       if (n !== render) return;
       title.textContent = data.station.name;
-      const paint = () => { save.textContent = isFavorite(id) ? "★ Guardada" : "☆ Guardar"; save.setAttribute("aria-pressed", isFavorite(id)); };
+      const paint = () => {
+        const on = isFavorite(id);
+        save.replaceChildren(icon("star"));
+        save.setAttribute("aria-label", on ? "Quitar de guardadas" : "Guardar estación");
+        save.setAttribute("aria-pressed", on);
+      };
+      remember(id);
       save.hidden = false;
       save.onclick = () => { setFavorite(data.station, !isFavorite(id)); paint(); };
       paint();
@@ -211,7 +218,8 @@ function train(id, params) {
   // Solo rutas internas: «volver» llega en la dirección.
   const back = /^\/((estacion|panel)\/|\?)/.test(params.get("volver") ?? "") ? params.get("volver") : "/?buscar=1";
   const body = h("div", {}, loading());
-  app.replaceChildren(link(back, { class: "button", "data-back": true }, "← Volver"), body);
+  setBack(back);
+  app.replaceChildren(body);
 
   let stops = null;
   /** Atenúa lo ya recorrido y sitúa el tren. */
@@ -264,16 +272,19 @@ function train(id, params) {
 function panel(id) {
   const host = h("div", { class: "board" });
   const full = document.documentElement.requestFullscreen &&
-    h("button", { onclick: () => document.documentElement.requestFullscreen().catch(() => {}) }, "Pantalla completa");
+    h("button", { onclick: () => document.documentElement.requestFullscreen().catch(() => {}) }, icon("maximize"), "Completa");
   // TFT por defecto; el LED se recuerda si se elige.
+  const STYLES = { tft: "TFT", led: "LED", solari: "Solari" }, names = Object.keys(STYLES);
   let style = "tft";
-  try { if (localStorage.getItem("panel") === "led") style = "led"; } catch { /* sin almacenamiento */ }
+  try { if (names.includes(localStorage.getItem("panel"))) style = localStorage.getItem("panel"); } catch { /* sin almacenamiento */ }
+  const following = names[(names.indexOf(style) + 1) % names.length];
   const other = h("button", { onclick: () => {
-    try { localStorage.setItem("panel", style === "tft" ? "led" : "tft"); } catch { return; }
+    try { localStorage.setItem("panel", following); } catch { return; }
     route();
-  } }, style === "tft" ? "Ver LED" : "Ver TFT");
+  } }, icon("repeat"), STYLES[following]);
+  other.setAttribute("aria-label", `Ver panel ${STYLES[following]}`);
   app.replaceChildren(h("div", { class: "panel" },
-    h("div", { class: "tools" }, link(`/estacion/${encodeURIComponent(id)}`, { class: "button" }, "← Salir"), other, full || null),
+    h("div", { class: "tools" }, link(`/estacion/${encodeURIComponent(id)}`, { class: "button" }, icon("arrow-left"), "Salir"), other, full || null),
     host));
   const unmount = mountPanel(host, { id, load: dayTimetable, today, stamp, style,
     pick: (d) => go(trainPath(d, `/panel/${encodeURIComponent(id)}`)),
@@ -287,12 +298,40 @@ function panel(id) {
 }
 
 // ── Navegación ───────────────────────────────────────────────────────
+const LAST = "rb:last";
+/** La última estación vista, para abrir su panel desde la barra. */
+function remember(id) {
+  try { localStorage.setItem(LAST, id); } catch { /* sin almacenamiento */ }
+  paintTabs();
+}
+
+function setBack(href) {
+  const back = document.querySelector("#back");
+  back.hidden = !href;
+  if (href) back.setAttribute("href", href);
+}
+
+function paintTabs() {
+  let last = null;
+  try { last = localStorage.getItem(LAST); } catch { /* sin almacenamiento */ }
+  const q = new URLSearchParams(location.search), path = location.pathname;
+  const tab = (href, name, text, active) => link(href, { "aria-current": active ? "page" : null }, icon(name), h("span", {}, text));
+  document.querySelector("#tabs").replaceChildren(...[
+    tab("/?buscar=1", "house", "Inicio", path === "/" && !q.has("foco")),
+    tab("/?buscar=1&foco=1", "search", "Buscar", q.has("foco")),
+    last ? tab(`/panel/${encodeURIComponent(last)}`, "monitor", "Panel", path.startsWith("/panel/")) : null,
+  ].filter(Boolean));
+}
+
 function route() {
   render++;
   leave?.();
   leave = null;
   const url = new URL(location.href);
   const [, kind, raw] = url.pathname.split("/");
+  setBack(kind === "estacion" ? "/?buscar=1" : null);
+  paintTabs();
+  scrollTo(0, 0);
   if (kind === "estacion" && raw) leave = station(decodeURIComponent(raw), url.searchParams);
   else if (kind === "panel" && raw) leave = panel(decodeURIComponent(raw));
   else if (kind === "tren" && raw) leave = train(decodeURIComponent(raw), url.searchParams);
@@ -319,6 +358,8 @@ document.addEventListener("visibilitychange", () => {
 });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");
 route();
+
+document.querySelector("#back").append(icon("arrow-left"));
 
 // CC BY pide citar la fuente: se añade la de cada operador que esté cargado.
 const CREDITS = { fgc: " Horarios de Ferrocarrils de la Generalitat de Catalunya (FGC), CC BY 4.0." };

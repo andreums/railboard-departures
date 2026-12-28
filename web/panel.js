@@ -8,6 +8,7 @@ import { mount } from "./led/render.js";
 import { FrameTicker } from "./led/ticker.js";
 import { fetchPlatforms, platformOf } from "./platforms.js";
 import { mountTft } from "./tft.js";
+import { mountSolari } from "./solari/board.js";
 
 const ORANGE = "#ff6a1c"; // València Estació del Nord
 const LANGUAGE = { "40": "va", "41": "va", "51": "ca", "60": "eu", "61": "eu", "46": "gl" };
@@ -23,12 +24,13 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
   const build = () => {
     board?.destroy();
     board = style === "tft" ? mountTft(host, current, { pick })
+      : style === "solari" ? mountSolari(host, current, { pick })
       : (upright.matches ? mountMobile : mount)(host, current, { ticker: new FrameTicker() });
     if (last) board.setFrame(last, data);
   };
   build();
   // El TFT se adapta solo al girar; el LED cambia de tablero.
-  if (style !== "tft") upright.addEventListener("change", build);
+  if (style === "led") upright.addEventListener("change", build);
   // Tocar una salida del tablero abre su recorrido.
   let onBoard = [];
   const tap = (e) => {
@@ -41,7 +43,7 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
     const departure = onBoard[row];
     if (departure) pick(departure);
   };
-  if (style !== "tft") host.addEventListener("click", tap);
+  if (style === "led") host.addEventListener("click", tap);
   let days = [], station = "", savedAt = null, failed = "", fetched = 0, date = "", alive = true, busy = false, platforms = {}, asked = 0;
 
   function paint() {

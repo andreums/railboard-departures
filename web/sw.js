@@ -1,6 +1,7 @@
 // Guarda la carcasa de la aplicación. Los horarios los guarda la propia app (cache.js).
-const CACHE = "railboard-v14";
-const SHELL = ["/", "/app.js", "/cache.js", "/styles.css", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/badges.js", "/panel.js", "/frame.js", "/platforms.js", "/tft.js", "/rows.js", "/timeline.js", "/board-mobile.js",
+const CACHE = "railboard-v16";
+const SHELL = ["/", "/app.js", "/cache.js", "/styles.css", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/badges.js", "/panel.js", "/frame.js", "/platforms.js", "/tft.js", "/rows.js", "/icons.js", "/timeline.js", "/board-mobile.js",
+  ...["board", "def", "drum", "geometry", "render", "svg", "ticker", "words"].map((n) => `/solari/${n}.js`),
   ...["def", "defects", "font", "geometry", "labels", "marquee", "proportional", "render", "svg", "ticker"].map((n) => `/led/${n}.js`)];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));

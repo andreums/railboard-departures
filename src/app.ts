@@ -9,7 +9,8 @@ const WEB = new URL("../web/", import.meta.url);
 const FILES: Record<string, string> = {
   "index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "cache.js": "text/javascript; charset=utf-8",
   "styles.css": "text/css; charset=utf-8", "badges.js": "text/javascript; charset=utf-8", "panel.js": "text/javascript; charset=utf-8",
-  "frame.js": "text/javascript; charset=utf-8", "platforms.js": "text/javascript; charset=utf-8", "tft.js": "text/javascript; charset=utf-8", "rows.js": "text/javascript; charset=utf-8", "timeline.js": "text/javascript; charset=utf-8", "board-mobile.js": "text/javascript; charset=utf-8", ...Object.fromEntries(["def", "defects", "font", "geometry", "labels", "marquee", "proportional", "render", "svg", "ticker"].map((n) => [`led/${n}.js`, "text/javascript; charset=utf-8"])), "sw.js": "text/javascript; charset=utf-8",
+  "frame.js": "text/javascript; charset=utf-8", "platforms.js": "text/javascript; charset=utf-8", "tft.js": "text/javascript; charset=utf-8", "rows.js": "text/javascript; charset=utf-8", "icons.js": "text/javascript; charset=utf-8",
+  ...Object.fromEntries(["board", "def", "drum", "geometry", "render", "svg", "ticker", "words"].map((n) => [`solari/${n}.js`, "text/javascript; charset=utf-8"])), "timeline.js": "text/javascript; charset=utf-8", "board-mobile.js": "text/javascript; charset=utf-8", ...Object.fromEntries(["def", "defects", "font", "geometry", "labels", "marquee", "proportional", "render", "svg", "ticker"].map((n) => [`led/${n}.js`, "text/javascript; charset=utf-8"])), "sw.js": "text/javascript; charset=utf-8",
   "manifest.webmanifest": "application/manifest+json", "icon-192.png": "image/png", "icon-512.png": "image/png",
 };
 

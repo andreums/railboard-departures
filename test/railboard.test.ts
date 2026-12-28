@@ -18,6 +18,7 @@ import { rowAt } from "../web/led/geometry.js";
 import { fields, mobileRowAt, rowsFor } from "../web/board-mobile.js";
 import { progress, progressText } from "../web/timeline.js";
 import { eta, trainNumber } from "../web/rows.js";
+import { solariFrame, solariPlace, solariRows } from "../web/solari/board.js";
 import { platformOf } from "../web/platforms.js";
 import { lineColor, NEUTRAL } from "../src/line-colors.ts";
 
@@ -211,6 +212,14 @@ test("varios operadores: conviven, cada uno con sus colores", async () => {
   const id = searchStations(both, "nord").find((s) => s.operator === "FGC")!.id;
   const first = departures(both, id, at("2026-12-28T00:00:00+01:00"), 1)!.departures[0];
   assert.deepEqual([first.line, first.color, first.tripId.startsWith("fgc:")], ["S1", "#E2001A", true]);
+});
+
+test("panel Solari: doce paletas, filas según el hueco y luces", () => {
+  assert.equal(solariPlace("Valencia-Estació del Nord"), "ESTACIO NORD");
+  assert.ok(solariPlace("Barcelona - Plaça Catalunya").length <= 12);
+  assert.ok(solariRows(390, 660) > solariRows(844, 340));
+  const frame = solariFrame([{ time: "2026-12-28T10:02:00+01:00", line: "C1", destination: "Gandia", platform: "4" }], 3, at("2026-12-28T10:00:00+01:00"));
+  assert.deepEqual([frame.rows.length, frame.rows[0].d, frame.rows[0].v, frame.rows[0].l], [3, "GANDIA", "4", "*"]);
 });
 
 const server = createApp(db);
