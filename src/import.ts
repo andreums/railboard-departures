@@ -26,15 +26,21 @@ async function load(db: DatabaseSync, feed: Feed, v: number) {
   };
   const ins = (sql: string) => db.prepare(sql);
 
+  const stopIds = new Set<string>();
+  /** Metro Bilbao numera las paradas «1» y en los pasos las escribe «1.0». */
+  const stopId = (id: string) => (stopIds.has(id) || !id.endsWith(".0") ? id : id.slice(0, -2));
   const stop = ins("INSERT INTO stops VALUES (?,?,?,?,?,?,?,?)");
   await each("stops.txt", (r) => {
     const id = need(r, "stop_id", "stops.txt"), type = r.location_type || "0";
     if (type !== "0" && type !== "1") return; // accesos y nodos interiores
     const name = need(r, "stop_name", "stops.txt");
+    stopIds.add(id);
     stop.run(v, id, name, normalize(name), r.parent_station || id, Number(r.stop_lat) || null, Number(r.stop_lon) || null, r.platform_code || null);
   });
   const route = ins("INSERT INTO routes (version, id, line, color) VALUES (?,?,?,?)");
-  await each("routes.txt", (r) => route.run(v, need(r, "route_id", "routes.txt"), r.route_short_name || r.route_long_name || r.route_id,
+  await each("routes.txt", (r) => route.run(v, need(r, "route_id", "routes.txt"),
+    // Sin nombre corto, un identificador breve («MB») se lee mejor en la insignia que el nombre largo.
+    r.route_short_name || (r.route_id.length <= 4 && (r.route_long_name?.length ?? 0) > 6 ? r.route_id : r.route_long_name || r.route_id),
     /^[0-9a-f]{6}$/i.test(r.route_color ?? "") ? `#${r.route_color}` : null));
   const trip = ins("INSERT INTO trips VALUES (?,?,?,?,?)");
   await each("trips.txt", (r) =>
@@ -42,7 +48,7 @@ async function load(db: DatabaseSync, feed: Feed, v: number) {
   const time = ins("INSERT INTO stop_times VALUES (?,?,?,?,?,?,?)");
   await each("stop_times.txt", (r) => {
     const arr = gtfsSeconds(r.arrival_time), dep = gtfsSeconds(r.departure_time);
-    time.run(v, need(r, "trip_id", "stop_times.txt"), Number(need(r, "stop_sequence", "stop_times.txt")), need(r, "stop_id", "stop_times.txt"),
+    time.run(v, need(r, "trip_id", "stop_times.txt"), Number(need(r, "stop_sequence", "stop_times.txt")), stopId(need(r, "stop_id", "stop_times.txt")),
       arr ?? dep, dep ?? arr, Number(r.pickup_type || 0));
   });
   const cal = ins("INSERT INTO calendar VALUES (?,?,?,?,?)");

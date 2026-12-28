@@ -19,6 +19,8 @@ import { fields, mobileRowAt, rowsFor } from "../web/board-mobile.js";
 import { progress, progressText } from "../web/timeline.js";
 import { eta, trainNumber } from "../web/rows.js";
 import { solariFrame, solariPlace, solariRows } from "../web/solari/board.js";
+import { goingTo, nearest, search } from "../web/search.js";
+import { stationIndex } from "../src/queries.ts";
 import { platformOf } from "../web/platforms.js";
 import { lineColor, NEUTRAL } from "../src/line-colors.ts";
 
@@ -220,6 +222,34 @@ test("panel Solari: doce paletas, filas según el hueco y luces", () => {
   assert.ok(solariRows(390, 660) > solariRows(844, 340));
   const frame = solariFrame([{ time: "2026-12-28T10:02:00+01:00", line: "C1", destination: "Gandia", platform: "4" }], 3, at("2026-12-28T10:00:00+01:00"));
   assert.deepEqual([frame.rows.length, frame.rows[0].d, frame.rows[0].v, frame.rows[0].l], [3, "GANDIA", "4", "*"]);
+});
+
+test("buscador: sin tildes, en cualquier orden, cercanas y filtro por parada", () => {
+  const list = stationIndex(db);
+  assert.ok(list.every((s) => s.lines.length > 0));
+  assert.equal(search(list, "nord valencia")[0].id, "renfe:VAL");
+  assert.equal(search(list, "bunol")[0].id, "renfe:BUN");
+  assert.deepEqual(search(list, "  "), []);
+  assert.equal(nearest(list, { lat: 39.42, lon: -0.79 })[0].station.id, "renfe:BUN");
+  const trains = [{ line: "C3", destination: "Buñol", stops: ["Xirivella-Alqueries"] }, { line: "C1", destination: "Gandia", stops: ["Silla"] }];
+  assert.equal(goingTo(trains, "xirivella", "").length, 1);
+  assert.equal(goingTo(trains, "", "C1")[0].destination, "Gandia");
+  assert.equal(goingTo(trains, "silla", "C3").length, 0);
+});
+
+test("paradas «1.0» y línea sin nombre corto (Metro Bilbao)", async () => {
+  const odd = mkdtempSync(join(tmpdir(), "rb-odd-"));
+  const files: Record<string, string> = {
+    "stops.txt": "stop_id,stop_name\n1,Basauri\n2,Ariz\n",
+    "routes.txt": "route_id,route_short_name,route_long_name\nMB,,Línea de metro\n",
+    "trips.txt": "trip_id,route_id,service_id\nt,MB,s\n",
+    "stop_times.txt": "trip_id,stop_sequence,arrival_time,departure_time,stop_id\nt,1,08:00:00,08:00:00,1.0\nt,2,08:05:00,08:05:00,2.0\n",
+    "calendar_dates.txt": "service_id,date,exception_type\ns,20991231,1\n",
+  };
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(odd, name), text);
+  const other = openDb(join(odd, "odd.db"));
+  await importFeed(other, odd, { source: "metrobilbao", operator: "Metro Bilbao" });
+  assert.deepEqual(stationIndex(other).map((s) => [s.name, s.lines[0][0]]).sort(), [["Ariz", "MB"], ["Basauri", "MB"]]);
 });
 
 const server = createApp(db);

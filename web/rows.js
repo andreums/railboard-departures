@@ -2,7 +2,7 @@
 import { badge } from "./badges.js";
 
 /** El número de tren va en el código del viaje: «4061L24277C1» → 24277. */
-export const trainNumber = (tripId) => /^renfe:\d{4}[A-Z](\d{5})/.exec(tripId)?.[1] ?? "";
+export const trainNumber = (tripId) => (/^renfe:\d{4}[A-Z](\d{5})/.exec(tripId) ?? /^renfeld:(\d{5})\d{4}-/.exec(tripId))?.[1] ?? "";
 
 /** «3 min» para lo que sale ya; la hora para el resto (y para lo que ya pasó). */
 export function eta(time, now = Date.now()) {

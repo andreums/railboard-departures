@@ -16,7 +16,7 @@ export function badgeSvg(line, color) {
   const code = String(line).trim();
   const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 183 100" class="badge" role="img" aria-label="${esc(code)}">`;
   const text = (x, size, value, anchor = "middle") =>
-    `<text x="${x}" y="53" dominant-baseline="central" text-anchor="${anchor}" font-family="system-ui,sans-serif" font-size="${size}" font-weight="800" fill="${ink}">${esc(value)}</text>`;
+    `<text${String(value).length > 4 ? ' textLength="160" lengthAdjust="spacingAndGlyphs"' : ""} x="${x}" y="53" dominant-baseline="central" text-anchor="${anchor}" font-family="system-ui,sans-serif" font-size="${size}" font-weight="800" fill="${ink}">${esc(value)}</text>`;
   const m = /^C-?(\d+[a-z]?)$/i.exec(code);
   if (m) { // Cercanías: «C» abierta, guion y número
     const number = m[1].toLowerCase();

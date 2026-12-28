@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
-import { departures, hasData, loadedSources, searchStations, tripDetail } from "./queries.ts";
+import { departures, hasData, loadedSources, searchStations, stationIndex, tripDetail } from "./queries.ts";
 import { isDate } from "./time.ts";
 import type { Platforms } from "./platforms.ts";
 
@@ -9,7 +9,7 @@ const WEB = new URL("../web/", import.meta.url);
 const FILES: Record<string, string> = {
   "index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "cache.js": "text/javascript; charset=utf-8",
   "styles.css": "text/css; charset=utf-8", "badges.js": "text/javascript; charset=utf-8", "panel.js": "text/javascript; charset=utf-8",
-  "frame.js": "text/javascript; charset=utf-8", "platforms.js": "text/javascript; charset=utf-8", "tft.js": "text/javascript; charset=utf-8", "rows.js": "text/javascript; charset=utf-8", "icons.js": "text/javascript; charset=utf-8",
+  "frame.js": "text/javascript; charset=utf-8", "platforms.js": "text/javascript; charset=utf-8", "tft.js": "text/javascript; charset=utf-8", "rows.js": "text/javascript; charset=utf-8", "icons.js": "text/javascript; charset=utf-8", "search.js": "text/javascript; charset=utf-8",
   ...Object.fromEntries(["board", "def", "drum", "geometry", "render", "svg", "ticker", "words"].map((n) => [`solari/${n}.js`, "text/javascript; charset=utf-8"])), "timeline.js": "text/javascript; charset=utf-8", "board-mobile.js": "text/javascript; charset=utf-8", ...Object.fromEntries(["def", "defects", "font", "geometry", "labels", "marquee", "proportional", "render", "svg", "ticker"].map((n) => [`led/${n}.js`, "text/javascript; charset=utf-8"])), "sw.js": "text/javascript; charset=utf-8",
   "manifest.webmanifest": "application/manifest+json", "icon-192.png": "image/png", "icon-512.png": "image/png",
 };
@@ -28,6 +28,7 @@ export function createApp(db: DatabaseSync, platforms: Platforms = async () => (
       if (path.startsWith("/api/")) {
         if (!hasData(db)) return json(res, 503, { error: "no_data" });
         if (path === "/api/sources") return json(res, 200, { sources: loadedSources(db) });
+        if (path === "/api/index") return json(res, 200, { stations: stationIndex(db) });
         if (path === "/api/stations") return json(res, 200, searchStations(db, (url.searchParams.get("q") ?? "").slice(0, 80)));
         let m = /^\/api\/stations\/([^/]+)\/departures$/.exec(path);
         if (m) {

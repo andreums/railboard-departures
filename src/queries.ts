@@ -126,3 +126,34 @@ export function tripDetail(db: DatabaseSync, tripId: string, serviceDate: string
       destination: stops.at(-1)?.name, coverage: coverageOf(v), stops };
   });
 }
+
+export interface StationEntry { id: string; name: string; operator: string; lat: number | null; lon: number | null; lines: [string, string][] }
+const indexCache = new WeakMap<DatabaseSync, { key: string; stations: StationEntry[] }>();
+
+/** Todas las estaciones con sus líneas, para buscar en el propio móvil. Se recalcula solo tras una importación. */
+export function stationIndex(db: DatabaseSync): StationEntry[] {
+  return snapshot(db, () => {
+    const versions = db.prepare("SELECT v.* FROM sources s JOIN versions v ON v.id = s.version ORDER BY v.id").all() as unknown as Version[];
+    const key = versions.map((v) => v.id).join();
+    const cached = indexCache.get(db);
+    if (cached?.key === key) return cached.stations;
+    const stations = versions.flatMap((v) => {
+      const lines = new Map<string, Map<string, string>>();
+      const served = db.prepare(`SELECT DISTINCT p.station, r.id AS route, r.line, r.color FROM stop_times st
+          JOIN stops p ON p.version = st.version AND p.id = st.stop
+          JOIN trips t ON t.version = st.version AND t.id = st.trip
+          JOIN routes r ON r.version = t.version AND r.id = t.route WHERE st.version = ?`)
+        .all(v.id) as unknown as { station: string; route: string; line: string; color: string | null }[];
+      for (const s of served) {
+        if (!lines.has(s.station)) lines.set(s.station, new Map());
+        lines.get(s.station)!.set(s.line, routeColor(v.source, s.route, s.line, s.color));
+      }
+      return (db.prepare("SELECT id, name, lat, lon FROM stops WHERE version = ? AND station = id").all(v.id) as unknown as { id: string; name: string; lat: number | null; lon: number | null }[])
+        .filter((s) => lines.has(s.id))
+        .map((s) => ({ id: `${v.source}:${s.id}`, name: s.name, operator: v.operator, lat: s.lat, lon: s.lon,
+          lines: [...lines.get(s.id)!].sort(([a], [b]) => a.localeCompare(b, "es", { numeric: true })) }));
+    });
+    indexCache.set(db, { key, stations });
+    return stations;
+  });
+}

@@ -14,6 +14,7 @@
 - [x] 2.8 Estilo del monitor actual de ADIF por defecto en listas, panel y recorrido, con cuenta atrás y paradas intermedias.
 - [x] 2.9 Panel Solari de paletas con refresco fila a fila.
 - [x] 2.10 Iconos Lucide y navegación móvil: barra inferior, «atrás» en la cabecera y controles del panel.
+- [x] 2.11 Buscador local con líneas y cercanas, recientes y filtro por destino.
 
 ## 3. Despliegue
 

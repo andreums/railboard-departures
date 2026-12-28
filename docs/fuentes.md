@@ -59,3 +59,13 @@ Primero Cercanías (València Nord y una segunda estación). Empalme, cuando se 
 - ZIP: https://www.fgc.cat/google/google_transit.zip (1,49 MB, modificado el 28/12/2026). Comprobado: cobertura declarada 2024-01-01 a 2027-12-31, colores de línea y vía por andén en `platform_code`.
 - Licencia: CC BY 4.0, atribución «Ferrocarrils de la Generalitat de Catalunya».
 - El mismo portal publica GTFS-Realtime (posiciones, actualizaciones de viaje y alertas). Sin integrar; no está comprobado que den la vía.
+
+## En uso desde el 2026-12-28
+
+| Fuente | Fichero | Licencia |
+|---|---|---|
+| Renfe AVE, Larga y Media Distancia | ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip | CC BY 4.0 (data.renfe.com) |
+| Euskotren | opendata.euskadi.eus/transport/moveuskadi/euskotren/gtfs_euskotren.zip | CC BY 4.0 (ficha Moveuskadi en Open Data Euskadi) |
+| Metro Bilbao | opendata.euskadi.eus/transport/moveuskadi/metro_bilbao/gtfs_metro_bilbao.zip | CC BY 4.0 (ficha Moveuskadi en Open Data Euskadi) |
+
+Sin activar: Metrovalencia y TRAM d'Alacant (FGV) se pueden descargar, pero no se ha encontrado una licencia de reutilización de sus horarios; hay que pedirla a FGV. Metro de Madrid (CRTM): la descarga probada respondió 403.

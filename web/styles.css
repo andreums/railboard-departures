@@ -1,6 +1,6 @@
 /* Estilo de los monitores actuales de ADIF: azul marino en filas alternas y cabecera verde menta. */
 :root { color-scheme: dark; --bg:#0d1f42; --card:#0d1f42; --alt:#182f58; --field:#1d3663; --ink:#fff; --dim:#b9c6dc; --line:#2c4775; --mint:#c3efdc; --navy:#0d1f42; --accent:#ff8a7a; --mark:#2f5590; --soon:#5fe0b0;
-  --font:"Instrument Sans",Inter,system-ui,-apple-system,"Segoe UI",sans-serif; }
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
 * { box-sizing: border-box; }
 body { margin:0; font:16px/1.4 var(--font); background:var(--bg); color:var(--ink); }
 header { background:var(--mint); color:var(--navy); padding:calc(env(safe-area-inset-top) + 10px) 12px 10px; }
@@ -22,7 +22,7 @@ ul.plain li.row > a { display:block; }
 .block { margin:16px 0; }
 .head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
 .when { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
-.notice { border-left:4px solid var(--accent); background:var(--field); padding:10px 12px; margin:12px 0; }
+.notice { border:1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius:12px; background:color-mix(in srgb, var(--accent) 14%, var(--bg)); padding:10px 12px; margin:12px 0; }
 [hidden] { display: none !important; }
 footer { max-width:720px; margin:0 auto; padding:0 16px 24px; color:var(--dim); font-size:.8rem; } footer a { color:inherit; }
 
@@ -50,14 +50,17 @@ li.train > a, button.train { display:grid; grid-template-columns:5.1rem minmax(0
 .rail::before { content:""; position:absolute; left:8px; width:6px; top:0; bottom:0; background:var(--route); }
 .stop:first-child .rail::before { top:50%; }
 .stop:last-child .rail::before { bottom:50%; }
-.rail::after { content:""; position:absolute; left:4px; top:calc(50% - 7px); width:14px; height:14px; border-radius:50%; background:var(--navy); border:3px solid var(--route); }
-.stop:first-child .rail::after, .stop:last-child .rail::after { left:1px; top:calc(50% - 10px); width:20px; height:20px; border-width:5px; }
+/* Las paradas van centradas en la vía y en su fila, sea cual sea su tamaño. */
+.rail::after { content:""; position:absolute; box-sizing:border-box; left:50%; top:50%; transform:translate(-50%,-50%); width:18px; height:18px; border-radius:50%; background:var(--navy); border:3px solid var(--route); }
+.stop:first-child .rail::after, .stop:last-child .rail::after { width:24px; height:24px; border-width:5px; }
 .stop.past > a > * { opacity:.45; }
 .stop.selected { background:var(--mark); }
 /* El tren: sobre su parada, o entre la anterior y la siguiente. */
-.stop.here .rail::after { left:0; top:calc(50% - 11px); width:22px; height:22px; background:var(--ink); border-width:4px; }
-.stop.coming { position:relative; }
-.stop.coming::before { content:"▼"; position:absolute; z-index:1; top:-13px; left:calc(24px + 4.6rem); width:22px; height:22px; border-radius:50%; background:var(--ink); color:var(--navy); border:2px solid var(--route); font-size:10px; line-height:18px; text-align:center; }
+.stop.here .rail::after { width:24px; height:24px; background:var(--ink); border-width:4px; }
+/* El tren sobre la vía: encima de su parada o entre la anterior y la siguiente. */
+.rail .icon { display:none; position:absolute; z-index:1; left:-1px; width:24px; height:24px; padding:3px; border-radius:50%; background:var(--ink); color:var(--navy); box-shadow:0 2px 6px rgb(0 0 0 / .4); }
+.stop.here .rail .icon { display:block; top:calc(50% - 12px); }
+.stop.coming .rail .icon { display:block; top:-12px; }
 
 /* Panel a pantalla completa. */
 .on-panel header, .on-panel footer { display:none; }
@@ -129,3 +132,53 @@ body { padding-bottom:calc(env(safe-area-inset-bottom) + 68px); }
   .panel .tools { position:static; order:2; flex-direction:column; justify-content:center; padding:4px; background:#08152f; }
   .panel .tools > * { opacity:1; flex-direction:column; gap:2px; min-width:60px; font-size:.7rem; padding:6px 2px; }
 }
+
+/* Buscador, portada y filtros. */
+.searchbox, .wide { display:flex; width:100%; justify-content:flex-start; gap:10px; min-height:52px; font-size:1.05rem; }
+.searchbox { align-items:center; background:#fff; color:#44536e; border-radius:12px; padding:0 14px; text-decoration:none; margin-bottom:10px; }
+.find { position:sticky; top:56px; z-index:4; background:var(--bg); padding:2px 0 8px; }
+.find input, .where-to { min-height:52px; font-size:1.1rem; width:100%; }
+.section { margin:22px 0 4px; font-size:.85rem; text-transform:uppercase; letter-spacing:.08em; color:var(--soon); }
+ul.plain li.row > a.station { display:flex; flex-direction:column; gap:3px; align-items:flex-start; padding:11px 12px; }
+.station .name { font-weight:600; font-size:1.15rem; }
+.lines { display:flex; flex-wrap:wrap; gap:4px; }
+.lines .badge { width:38px; height:21px; }
+.chips { display:flex; gap:8px; overflow-x:auto; padding:8px 0; scrollbar-width:none; }
+.chips:empty { display:none; }
+.chip { flex:none; min-height:40px; padding:4px 8px; }
+.chip[aria-pressed="true"] { border-color:var(--soon); box-shadow:0 0 0 2px var(--soon) inset; }
+@media (max-width:640px) {
+  main :is(.find, .searchbox, .wide, .where-to, .chips, .section) { margin-inline:12px; }
+  main :is(.searchbox, .wide, .where-to) { width:calc(100% - 24px); }
+  .find input { width:100%; }
+}
+
+/* Acabado: foco, selección, pulsación y detalles que si no pone el navegador. */
+html { -webkit-tap-highlight-color:transparent; scrollbar-color:var(--line) transparent; }
+::selection { background:var(--soon); color:var(--navy); }
+input { caret-color:var(--soon); }
+:focus-visible { outline:3px solid var(--soon); outline-offset:2px; }
+li.row > a:focus-visible, .stop > a:focus-visible, button.train:focus-visible, #tabs a:focus-visible { outline-offset:-3px; }
+header a:focus-visible { outline-color:var(--navy); }
+a, button { touch-action:manipulation; }
+li.row > a:active, .stop > a:active, button.train:active, #tabs a:active { background:var(--mark); }
+button:active, .button:active, .searchbox:active { transform:scale(.98); }
+@media (hover:hover) { li.row > a:hover, .stop > a:hover, button.train:hover { background:color-mix(in srgb, var(--mark) 55%, transparent); } }
+h1 { text-wrap:balance; }
+.time, .eta, .via, .num { font-variant-numeric:tabular-nums; }
+.stops { -webkit-mask-image:linear-gradient(90deg, #000 85%, transparent); mask-image:linear-gradient(90deg, #000 85%, transparent); }
+.stops.run { -webkit-mask-image:linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image:linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); }
+li.train .stops.run > span { animation:none; }
+li.train .stops.run { -webkit-mask-image:linear-gradient(90deg, #000 85%, transparent); mask-image:linear-gradient(90deg, #000 85%, transparent); }
+.side .via:not(:empty)::before { content:"Vía"; display:block; text-align:right; font-size:.7rem; font-weight:600; color:var(--dim); line-height:1; }
+.journey { display:flex; align-items:flex-start; gap:10px; }
+.journey .badge { margin-top:2px; }
+.journey .icon { display:inline-block; vertical-align:-.18em; width:1.1em; height:1.1em; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.hint { padding-block:8px; }
+.skeleton > div { display:grid; grid-template-columns:4.2rem 1fr 2rem; gap:14px; align-items:center; min-height:66px; padding:10px; }
+.skeleton > div:nth-child(even) { background:var(--alt); }
+.skeleton i { height:18px; border-radius:6px; background:var(--field); animation:pulse 1.2s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity:.45; } }
+@media (prefers-reduced-motion: reduce) { .skeleton i { animation:none; } button:active, .button:active, .searchbox:active { transform:none; } }
+@media (min-width:720px) { #tabs { justify-content:center; } #tabs a { flex:0 0 160px; } }
