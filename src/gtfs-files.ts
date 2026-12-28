@@ -6,7 +6,7 @@ import type { Readable } from "node:stream";
 import { createInflateRaw } from "node:zlib";
 
 export type Row = Record<string, string>;
-export interface Feed { has(name: string): boolean; rows(name: string): AsyncGenerator<Row> }
+export interface Feed { has(name: string): boolean; rows(name: string): AsyncGenerator<Row>; updated: string | null }
 
 function read(path: string, position: number, length: number): Buffer {
   const fd = openSync(path, "r");
@@ -26,11 +26,12 @@ function zipEntries(path: string) {
   if (end < 0) throw new Error("El fichero no es un zip");
   const count = tail.readUInt16LE(end + 10), length = tail.readUInt32LE(end + 12), start = tail.readUInt32LE(end + 16);
   const dir = read(path, start, length);
-  const entries = new Map<string, { method: number; packed: number; offset: number }>();
+  const entries = new Map<string, { method: number; packed: number; offset: number; date: string }>();
   for (let i = 0, p = 0; i < count; i++) {
-    const nameLen = dir.readUInt16LE(p + 28);
+    const nameLen = dir.readUInt16LE(p + 28), d = dir.readUInt16LE(p + 14);
+    const date = `${1980 + (d >> 9)}-${String((d >> 5) & 15).padStart(2, "0")}-${String(d & 31).padStart(2, "0")}`;
     entries.set(dir.toString("utf8", p + 46, p + 46 + nameLen), {
-      method: dir.readUInt16LE(p + 10), packed: dir.readUInt32LE(p + 20), offset: dir.readUInt32LE(p + 42),
+      method: dir.readUInt16LE(p + 10), packed: dir.readUInt32LE(p + 20), offset: dir.readUInt32LE(p + 42), date,
     });
     p += 46 + nameLen + dir.readUInt16LE(p + 30) + dir.readUInt16LE(p + 32);
   }
@@ -72,12 +73,15 @@ async function* parse(input: Readable): AsyncGenerator<Row> {
 export function openFeed(path: string): Feed {
   if (statSync(path).isDirectory()) {
     return {
+      updated: null,
       has: (n) => existsSync(join(path, n)),
       rows: (n) => parse(createReadStream(join(path, n))),
     };
   }
   const entries = zipEntries(path);
   return {
+    /** La fecha más reciente de los ficheros del zip: cuándo se generó la información. */
+    updated: [...entries.values()].map((e) => e.date).sort().at(-1) ?? null,
     has: (n) => entries.has(n),
     rows(n) {
       const e = entries.get(n);

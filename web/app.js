@@ -6,6 +6,7 @@ import { progress, progressText } from "./timeline.js";
 import { refreshRows, rowContent } from "./rows.js";
 import { icon } from "./icons.js";
 import { zoneOf } from "./zones.js";
+import { fetchDelays, liveOf, withDelays } from "./live.js";
 import { goingTo, nearest, recent, search, stationList, visited } from "./search.js";
 
 const app = document.getElementById("app");
@@ -187,7 +188,8 @@ function favoriteBlock(fav) {
     try {
       const date = today(zoneOf(fav.id));
       const { data, savedAt } = await dayTimetable(fav.id, date);
-      const { status, departures } = fromInstant(data, Date.now());
+      const delays = /^renfe(ld)?:/.test(fav.id) && !savedAt ? await fetchDelays() : {};
+      const { status, departures } = fromInstant({ ...data, departures: withDelays(data.departures, delays) }, Date.now());
       body.replaceChildren(...[savedNotice(savedAt), departures.length ? departureRows(departures.slice(0, 3), "/?inicio=1") : h("p", { class: "dim" }, emptyText(status, date))].filter(Boolean));
       paintPlatforms(body, fav.id);
     } catch (e) {
@@ -242,7 +244,10 @@ function station(id, params) {
       save.hidden = false;
       save.onclick = () => { setFavorite(data.station, !isFavorite(id)); paint(); };
       paint();
-      const found = fromInstant(data, chosen ? instant(date, time, zoneOf(id)) : Date.now());
+      const live = /^renfe(ld)?:/.test(id);
+      const delays = live && !savedAt ? await fetchDelays() : {};
+      if (n !== render) return;
+      const found = fromInstant({ ...data, departures: withDelays(data.departures, delays) }, chosen ? instant(date, time, zoneOf(id)) : Date.now());
       const { status } = found;
       departures = found.departures;
       visited({ ...data.station, id });
@@ -255,7 +260,7 @@ function station(id, params) {
           filter();
         } }, badge(name, color))));
       body.replaceChildren(...[
-        h("p", { class: "dim" }, `${data.station.operator} · Horario programado · ${longDate(date)}`),
+        h("p", { class: "dim" }, `${data.station.operator} · Horario programado${Object.keys(delays).length ? " con retrasos en tiempo real" : ""} · ${longDate(date)}`),
         savedNotice(savedAt),
         departures.length ? list : h("p", { class: "notice" }, emptyText(status, date)),
       ].filter(Boolean));
@@ -280,13 +285,25 @@ function train(id, params) {
   setBack(back);
   app.replaceChildren(body);
 
-  let stops = null;
+  let stops = null, delay = 0, cancelled = false;
+  async function follow() {
+    if (!/^renfe(ld)?:/.test(id) || !stops) return mark();
+    const live = liveOf(await fetchDelays(), { tripId: id, time: stops[0].departure ?? stops[0].arrival });
+    if (n !== render) return;
+    delay = live?.delay ?? 0;
+    cancelled = Boolean(live?.cancelled);
+    mark();
+  }
   /** Atenúa lo ya recorrido y sitúa el tren. */
   function mark() {
     if (!stops) return;
-    const p = progress(stops, Date.now());
+    const p = progress(stops, Date.now() - delay * 1000);
     const where = body.querySelector(".where");
-    if (where) where.textContent = progressText(stops, p, clock);
+    const late = Math.round(delay / 60);
+    if (where) {
+      where.textContent = cancelled ? "Tren suprimido" : `${progressText(stops, p, clock)}${late >= 2 ? ` · ${late} min de retraso` : ""}`;
+      where.classList.toggle("late", cancelled || late >= 2);
+    }
     body.querySelectorAll(".stop").forEach((el, i) => {
       el.classList.toggle("past", p.state === "arrived" ? i < p.at : i < (p.state === "stopped" ? p.at : p.next));
       el.classList.toggle("here", i === p.at);
@@ -312,7 +329,7 @@ function train(id, params) {
               ? h("span", { class: "via", "data-trip": t.tripId, "data-time": s.departure ?? s.arrival, "data-planned": s.platform }, s.platform ? `Vía ${s.platform}` : "")
               : h("span", { class: "dim" }, s.platform ? `Vía ${s.platform}` : ""))))));
       stops = t.stops;
-      mark();
+      follow();
       const here = t.stops.find((s) => s.sequence === selected);
       if (here) paintPlatforms(body, here.stationId);
       body.querySelector(".selected")?.scrollIntoView({ block: "center" });
@@ -324,7 +341,7 @@ function train(id, params) {
     }
   }
   load();
-  const timer = setInterval(mark, 15000);
+  const timer = setInterval(follow, 20000);
   return () => clearInterval(timer);
 }
 
@@ -424,7 +441,11 @@ document.querySelector("#back").append(icon("arrow-left"));
 // CC BY pide citar la fuente: se añade la de cada operador que esté cargado.
 const source = (href, text) => h("a", { href, rel: "noopener" }, text);
 const BY = () => source("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0");
+const day = (iso) => (iso ? iso.split("-").reverse().join("-") : "sin fecha");
+const FGV = () => source("https://www.fgv.es/transparencia/#open-data", "Open Data de FGV");
 const CREDITS = {
+  metrovalencia: (date) => ["Metrovalencia: ", FGV(), ", datos actualizados el ", day(date), "."],
+  tramalacant: (date) => ["TRAM d'Alacant: ", FGV(), ", datos actualizados el ", day(date), "."],
   fgc: () => ["Ferrocarrils de la Generalitat de Catalunya (FGC), ", BY(), "."],
   euskotren: () => ["Euskotren: Open Data Euskadi (Moveuskadi), ", BY(), ", actualizado a diario."],
   metrobilbao: () => ["Metro Bilbao: Open Data Euskadi (Moveuskadi), ", BY(), ", actualizado a diario."],
@@ -433,8 +454,8 @@ const CREDITS = {
   sncf: () => ["SNCF Voyageurs, en ", source("https://transport.data.gouv.fr/datasets/horaires-sncf", "transport.data.gouv.fr"), ", licencia ", source("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL"), ", actualizado a diario."],
 };
 fetch("/api/sources").then((r) => r.json())
-  .then(({ sources }) => {
-    document.querySelector("#credits").replaceChildren(...sources.filter((s) => CREDITS[s]).map((s) => h("p", {}, CREDITS[s]())));
+  .then(({ sources, updated = {} }) => {
+    document.querySelector("#credits").replaceChildren(...sources.filter((s) => CREDITS[s]).map((s) => h("p", {}, CREDITS[s](updated[s]))));
     // El CRTM pide que se vea sin desplegar nada.
     document.querySelector("#powered").replaceChildren(...(sources.includes("metroligero") ? [" ", source("https://www.crtm.es", "Powered by CRTM")] : []));
   })

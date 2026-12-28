@@ -24,12 +24,12 @@ export function mountTft(host, _initial, { pick, zone = "Europe/Madrid" }) {
   resize.observe(rows);
 
   return {
-    setFrame(_led, { list, station, warning }) {
-      where.replaceChildren(station, el("small", "", "Horario programado"));
+    setFrame(_led, { list, station, warning, live }) {
+      where.replaceChildren(station, el("small", "", live ? "Con retrasos en tiempo real" : "Horario programado"));
       note.hidden = !warning;
       note.textContent = warning;
       const shown = list.slice(0, 30);
-      const key = JSON.stringify(shown.map((d) => [d.tripId, d.time, d.platform]));
+      const key = JSON.stringify(shown.map((d) => [d.tripId, d.time, d.platform, d.late, d.cancelled]));
       if (key === drawn) return;
       drawn = key;
       const top = rows.scrollTop;

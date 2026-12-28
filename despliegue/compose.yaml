@@ -4,7 +4,7 @@ services:
     build: { context: .., dockerfile: despliegue/Dockerfile }
     restart: unless-stopped
     environment:
-      RAILBOARD_SOURCES: renfe,fgc,renfeld,euskotren,metrobilbao,metroligero,metrolisboa,sncf
+      RAILBOARD_SOURCES: renfe,fgc,renfeld,euskotren,metrobilbao,metroligero,metrolisboa,sncf,metrovalencia,tramalacant
     ports: ["127.0.0.1:8090:5180"]
     volumes: ["datos:/app/data"]
     mem_limit: 1g

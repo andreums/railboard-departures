@@ -21,6 +21,8 @@ import { eta, trainNumber } from "../web/rows.js";
 import { solariFrame, solariPlace, solariRows } from "../web/solari/board.js";
 import { goingTo, nearest, search } from "../web/search.js";
 import { stationIndex } from "../src/queries.ts";
+import { parseDelays } from "../src/delays.ts";
+import { withDelays } from "../web/live.js";
 import { platformOf } from "../web/platforms.js";
 import { lineColor, NEUTRAL } from "../src/line-colors.ts";
 
@@ -267,6 +269,34 @@ test("Lisboa va en su hora y los nombres en mayúsculas se calman", async () => 
   const out = departures(other, "metrolisboa:1", Date.parse("2099-12-31T07:00:00+00:00"), 5)!;
   assert.equal(out.station.name, "Santa Apolonia");
   assert.equal(out.departures[0].time, "2099-12-31T08:00:00+00:00");
+});
+
+test("retrasos de Renfe: calculados contra el horario, supresiones y tren que sigue en la lista", () => {
+  const now = Date.parse("2099-12-31T08:30:00+01:00");
+  const rl = mkdtempSync(join(tmpdir(), "rb-late-"));
+  const files: Record<string, string> = {
+    "stops.txt": "stop_id,stop_name\n1,Uno\n2,Dos\n",
+    "routes.txt": "route_id,route_short_name\nR,C1\n",
+    "trips.txt": "trip_id,route_id,service_id\nt,R,s\n",
+    "stop_times.txt": "trip_id,stop_sequence,arrival_time,departure_time,stop_id\nt,1,08:00:00,08:00:00,1\nt,2,08:20:00,08:20:00,2\n",
+    "calendar_dates.txt": "service_id,date,exception_type\ns,20991231,1\n",
+  };
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(rl, name), text);
+  const other = openDb(join(rl, "late.db"));
+  return importFeed(other, rl, { source: "renfe", operator: "Renfe" }).then(() => {
+    const header = { timestamp: String(now / 1000) };
+    const predicted = String(Date.parse("2099-12-31T08:32:00+01:00") / 1000);
+    const out = parseDelays(other, "renfe", { header, entity: [
+      { tripUpdate: { trip: { tripId: "t" }, stopTimeUpdate: [{ stopId: "2", arrival: { time: predicted } }] } },
+      { tripUpdate: { trip: { tripId: "x", scheduleRelationship: "CANCELED" } } },
+    ] }, now);
+    assert.deepEqual(out, { "renfe:t": { delay: 720 }, "renfe:x": { cancelled: true } });
+    assert.deepEqual(parseDelays(other, "renfe", { header: { timestamp: "1" }, entity: [] }, now), {});
+    const list = withDelays([{ tripId: "renfe:t", time: "2099-12-31T08:25:00+01:00" }], out, now);
+    assert.equal(list[0].late, 12);
+    assert.equal(list[0].expected, "2099-12-31T08:37:00+01:00");
+    assert.equal(fromInstant({ departures: list, status: "ok" }, now).departures.length, 1);
+  });
 });
 
 const server = createApp(db);

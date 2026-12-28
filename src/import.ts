@@ -124,7 +124,7 @@ export async function importFeed(db: DatabaseSync, path: string, o: ImportOption
     const c = await coverage(db, feed, v);
     if (c.end < civilDate(now)) throw new Error(`El horario caducó el ${c.end}`);
     const max = (db.prepare("SELECT max(max(ifnull(arr,0), ifnull(dep,0))) AS m FROM stop_times WHERE version = ?").get(v) as { m: number }).m;
-    db.prepare("UPDATE versions SET cover_start = ?, cover_end = ?, max_seconds = ? WHERE id = ?").run(c.start, c.end, max, v);
+    db.prepare("UPDATE versions SET cover_start = ?, cover_end = ?, max_seconds = ?, updated = ? WHERE id = ?").run(c.start, c.end, max, feed.updated, v);
     db.prepare("INSERT INTO sources VALUES (?,?) ON CONFLICT (source) DO UPDATE SET version = excluded.version").run(o.source, v);
     for (const t of TABLES) db.prepare(`DELETE FROM ${t} WHERE version IN (SELECT id FROM versions WHERE source = ? AND id <> ?)`).run(o.source, v);
     db.prepare("DELETE FROM versions WHERE source = ? AND id <> ?").run(o.source, v);

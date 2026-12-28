@@ -2,15 +2,16 @@ import { readFile } from "node:fs/promises";
 import { createServer, type ServerResponse } from "node:http";
 import type { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
-import { departures, hasData, loadedSources, searchStations, stationIndex, tripDetail } from "./queries.ts";
+import { departures, hasData, loadedSources, searchStations, stationIndex, tripDetail, updatedDates } from "./queries.ts";
 import { isDate } from "./time.ts";
 import type { Platforms } from "./platforms.ts";
+import type { Delays } from "./delays.ts";
 
 const WEB = new URL("../web/", import.meta.url);
 const FILES: Record<string, string> = {
   "index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "cache.js": "text/javascript; charset=utf-8",
   "styles.css": "text/css; charset=utf-8", "badges.js": "text/javascript; charset=utf-8", "panel.js": "text/javascript; charset=utf-8",
-  "frame.js": "text/javascript; charset=utf-8", "platforms.js": "text/javascript; charset=utf-8", "tft.js": "text/javascript; charset=utf-8", "rows.js": "text/javascript; charset=utf-8", "icons.js": "text/javascript; charset=utf-8", "search.js": "text/javascript; charset=utf-8", "zones.js": "text/javascript; charset=utf-8",
+  "frame.js": "text/javascript; charset=utf-8", "platforms.js": "text/javascript; charset=utf-8", "tft.js": "text/javascript; charset=utf-8", "rows.js": "text/javascript; charset=utf-8", "icons.js": "text/javascript; charset=utf-8", "search.js": "text/javascript; charset=utf-8", "zones.js": "text/javascript; charset=utf-8", "live.js": "text/javascript; charset=utf-8",
   ...Object.fromEntries(["board", "def", "drum", "geometry", "render", "svg", "ticker", "words"].map((n) => [`solari/${n}.js`, "text/javascript; charset=utf-8"])), "timeline.js": "text/javascript; charset=utf-8", "board-mobile.js": "text/javascript; charset=utf-8", ...Object.fromEntries(["def", "defects", "font", "geometry", "labels", "marquee", "proportional", "render", "svg", "ticker"].map((n) => [`led/${n}.js`, "text/javascript; charset=utf-8"])), "sw.js": "text/javascript; charset=utf-8",
   "manifest.webmanifest": "application/manifest+json", "icon-192.png": "image/png", "icon-512.png": "image/png",
 };
@@ -24,7 +25,7 @@ function json(res: ServerResponse, status: number, body: unknown) {
   res.end(gzip ? gzipSync(text) : text);
 }
 
-export function createApp(db: DatabaseSync, platforms: Platforms = async () => ({})) {
+export function createApp(db: DatabaseSync, platforms: Platforms = async () => ({}), delays: Delays = async () => ({})) {
   return createServer(async (req, res) => {
     try {
       if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method_not_allowed" });
@@ -32,7 +33,8 @@ export function createApp(db: DatabaseSync, platforms: Platforms = async () => (
       const path = url.pathname;
       if (path.startsWith("/api/")) {
         if (!hasData(db)) return json(res, 503, { error: "no_data" });
-        if (path === "/api/sources") return json(res, 200, { sources: loadedSources(db) });
+        if (path === "/api/sources") return json(res, 200, { sources: loadedSources(db), updated: updatedDates(db) });
+        if (path === "/api/delays") return json(res, 200, { trips: await delays() });
         if (path === "/api/index") return json(res, 200, { stations: stationIndex(db) });
         if (path === "/api/stations") return json(res, 200, searchStations(db, (url.searchParams.get("q") ?? "").slice(0, 80)));
         let m = /^\/api\/stations\/([^/]+)\/departures$/.exec(path);

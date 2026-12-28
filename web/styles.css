@@ -185,3 +185,13 @@ li.train .stops.run { -webkit-mask-image:linear-gradient(90deg, #000 85%, transp
 
 footer summary { display:inline-block; min-height:32px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
 footer p { margin:6px 0; }
+
+/* Retrasos y supresiones. */
+:root { --delay:#ffb020; --cancel:#ff6b6b; }
+.slot { grid-area:eta; display:flex; flex-direction:column; min-width:0; }
+.slot .delay:empty { display:none; }
+.slot .delay { font-size:.8rem; font-weight:800; line-height:1.1; color:var(--delay); }
+.slot.late .eta { color:var(--delay); }
+.slot.gone .delay { color:var(--cancel); }
+.slot.gone .eta { text-decoration:line-through; opacity:.6; }
+.where.late { color:var(--delay); }

@@ -1,0 +1,32 @@
+/** Aplica al horario los retrasos en tiempo real. */
+export async function fetchDelays() {
+  try {
+    const res = await fetch("/api/delays", { signal: AbortSignal.timeout(8000) });
+    return res.ok ? (await res.json()).trips : {};
+  } catch { return {}; }
+}
+
+/** El código de un tren de Cercanías se repite cada día: su retraso solo vale cerca de su hora. */
+const NEAR = 3 * 3600000;
+export function liveOf(delays, departure, now = Date.now()) {
+  const live = delays[departure.tripId];
+  if (!live) return null;
+  const dated = departure.tripId.startsWith("renfeld:"); // el código ya lleva la fecha
+  return dated || Math.abs(Date.parse(departure.time) - now) <= NEAR ? live : null;
+}
+
+/** Suma segundos a una hora ISO conservando su huso. */
+export function shift(iso, seconds) {
+  const zone = iso.slice(19);
+  const minutes = zone === "Z" ? 0 : (zone[0] === "-" ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4, 6)));
+  return new Date(Date.parse(iso) + seconds * 1000 + minutes * 60000).toISOString().slice(0, 19) + zone;
+}
+
+/** Cada salida con su retraso en minutos (a partir de 2) o marcada como suprimida. */
+export function withDelays(departures, delays, now = Date.now()) {
+  return departures.map((d) => {
+    const live = liveOf(delays, d, now);
+    const late = Math.round((live?.delay ?? 0) / 60);
+    return live?.cancelled ? { ...d, cancelled: true } : late >= 2 ? { ...d, late, expected: shift(d.time, live.delay) } : d;
+  });
+}

@@ -38,7 +38,8 @@ export function loadDay(store, stationId, date) {
 
 /** Salidas desde el instante pedido. Con la lista vacía distingue «no quedan» de «fecha no publicada». */
 export function fromInstant(data, fromMs) {
-  const list = data.departures.filter((d) => Date.parse(d.time) >= fromMs);
+  // Un tren retrasado sigue en la lista hasta su hora prevista.
+  const list = data.departures.filter((d) => Date.parse(d.expected ?? d.time) >= fromMs);
   const status = list.length ? "ok" : data.status === "out_of_coverage" ? "out_of_coverage" : "no_more";
   return { status, departures: list };
 }

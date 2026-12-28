@@ -20,8 +20,11 @@ const el = (tag, cls, ...children) => {
 
 /** El contenido de una fila: cuenta atrás, línea y destino, paradas intermedias, vía y número. */
 export function rowContent(d) {
-  const when = el("span", "eta", eta(d.time));
-  when.dataset.time = d.time;
+  const real = d.expected ?? d.time;
+  const time = el("span", "eta", d.cancelled ? d.time.slice(11, 16) : eta(real));
+  if (!d.cancelled) time.dataset.time = real;
+  const when = el("span", `slot${d.cancelled ? " gone" : d.late ? " late" : ""}`, time,
+    el("span", "delay", d.cancelled ? "Suprimido" : d.late ? `+${d.late} min` : ""));
   const via = el("span", "via bare", String(d.platform ?? ""));
   Object.assign(via.dataset, { trip: d.tripId, time: d.time, planned: d.platform ?? "" });
   return [when,
@@ -33,7 +36,7 @@ export function rowContent(d) {
 
 /** Pone al día las cuentas atrás y desplaza las listas de paradas que no caben. */
 export function refreshRows(container) {
-  for (const node of container.querySelectorAll(".eta")) node.textContent = eta(node.dataset.time);
+  for (const node of container.querySelectorAll(".eta[data-time]")) node.textContent = eta(node.dataset.time);
   for (const node of container.querySelectorAll(".stops")) {
     const shift = node.clientWidth - node.firstElementChild.scrollWidth;
     node.classList.toggle("run", shift < 0);
