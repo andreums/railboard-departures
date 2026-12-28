@@ -8,6 +8,7 @@ import { mount } from "./led/render.js";
 import { FrameTicker } from "./led/ticker.js";
 import { fetchPlatforms, platformOf } from "./platforms.js";
 import { mountTft } from "./tft.js";
+import { zoneOf } from "./zones.js";
 import { mountSolari } from "./solari/board.js";
 
 const ORANGE = "#ff6a1c"; // València Estació del Nord
@@ -23,7 +24,7 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
   let current = options, last = null, data = null, board;
   const build = () => {
     board?.destroy();
-    board = style === "tft" ? mountTft(host, current, { pick })
+    board = style === "tft" ? mountTft(host, current, { pick, zone: zoneOf(id) })
       : style === "solari" ? mountSolari(host, current, { pick })
       : (upright.matches ? mountMobile : mount)(host, current, { ticker: new FrameTicker() });
     if (last) board.setFrame(last, data);

@@ -13,7 +13,12 @@
 <body>
   <header><a id="back" class="back" href="/?inicio=1" data-nav data-back aria-label="Volver" hidden></a><a href="/?inicio=1" data-nav>Railboard</a></header>
   <main id="app"></main>
-  <footer>Horarios y vías: <a href="https://data.renfe.com/dataset/horarios-cercanias" rel="noopener">Renfe Data</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>.<span id="credits"></span></footer>
+  <footer>
+    <details><summary>Fuentes y licencias</summary>
+      <p>Renfe (horarios y vías): <a href="https://data.renfe.com/dataset/horarios-cercanias" rel="noopener">Renfe Data</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>.</p>
+      <div id="credits"></div>
+    </details><span id="powered"></span>
+  </footer>
   <nav id="tabs" aria-label="Principal"></nav>
   <script type="module" src="/app.js"></script>
 </body>

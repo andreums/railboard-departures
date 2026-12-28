@@ -67,5 +67,8 @@ Primero Cercanías (València Nord y una segunda estación). Empalme, cuando se 
 | Renfe AVE, Larga y Media Distancia | ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip | CC BY 4.0 (data.renfe.com) |
 | Euskotren | opendata.euskadi.eus/transport/moveuskadi/euskotren/gtfs_euskotren.zip | CC BY 4.0 (ficha Moveuskadi en Open Data Euskadi) |
 | Metro Bilbao | opendata.euskadi.eus/transport/moveuskadi/metro_bilbao/gtfs_metro_bilbao.zip | CC BY 4.0 (ficha Moveuskadi en Open Data Euskadi) |
+| Metro Ligero de Madrid | arcgis.com, elemento «GTFS Red de Metro Ligero» del CRTM | Licencia CRTM: citar «Powered by CRTM», conservar fecha y compartir igual |
+| Metro de Lisboa | dados.gov.pt, gtfs-do-metropolitano-de-lisboa (la URL cambia con cada publicación) | CC BY 4.0 |
+| SNCF TGV, Intercités y TER | eu.ftp.opendatasoft.com/sncf/plandata | ODbL y condiciones de transport.data.gouv.fr |
 
 Sin activar: Metrovalencia y TRAM d'Alacant (FGV) se pueden descargar, pero no se ha encontrado una licencia de reutilización de sus horarios; hay que pedirla a FGV. Metro de Madrid (CRTM): la descarga probada respondió 403.

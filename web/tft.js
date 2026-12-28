@@ -8,14 +8,14 @@ const el = (tag, cls, ...children) => {
   return node;
 };
 
-export function mountTft(host, _initial, { pick }) {
+export function mountTft(host, _initial, { pick, zone = "Europe/Madrid" }) {
   let drawn = "";
   const where = el("div", "tft-where"), clock = el("div", "tft-clock"), note = el("div", "tft-note"), rows = el("div", "tft-rows");
   host.replaceChildren(el("div", "tft", el("div", "tft-head", el("h1", "", "Salidas"), where, clock), note, rows));
   note.hidden = true;
 
   function tick() {
-    const [h, m, s] = new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).split(":");
+    const [h, m, s] = new Date().toLocaleTimeString("es-ES", { timeZone: zone, hour: "2-digit", minute: "2-digit", second: "2-digit" }).split(":");
     clock.replaceChildren(`${h}:${m}`, el("small", "", `:${s}`));
   }
   tick();

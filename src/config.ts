@@ -7,6 +7,9 @@ export const SOURCES = [
   { source: "fgc", operator: "FGC", url: "https://www.fgc.cat/google/google_transit.zip" },
   { source: "renfeld", operator: "Renfe AVE y Larga Distancia", url: "https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip" },
   { source: "euskotren", operator: "Euskotren", url: "https://opendata.euskadi.eus/transport/moveuskadi/euskotren/gtfs_euskotren.zip" },
+  { source: "metroligero", operator: "Metro Ligero de Madrid", url: "https://www.arcgis.com/sharing/rest/content/items/aaed26cc0ff64b0c947ac0bc3e033196/data" },
+  { source: "metrolisboa", operator: "Metro de Lisboa", url: "https://dados.gov.pt/s/resources/gtfs-do-metropolitano-de-lisboa/20261026-150924-d399cedf/googletransit.zip" },
+  { source: "sncf", operator: "SNCF", url: "https://eu.ftp.opendatasoft.com/sncf/plandata/Export_OpenData_SNCF_GTFS_NewTripId.zip" },
   { source: "metrobilbao", operator: "Metro Bilbao", url: "https://opendata.euskadi.eus/transport/moveuskadi/metro_bilbao/gtfs_metro_bilbao.zip" },
 ];
 export const ENABLED = (process.env.RAILBOARD_SOURCES ?? "renfe").split(",").map((s) => s.trim());

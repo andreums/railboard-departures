@@ -8,7 +8,7 @@ export const trainNumber = (tripId) => (/^renfe:\d{4}[A-Z](\d{5})/.exec(tripId) 
 export function eta(time, now = Date.now()) {
   const left = Date.parse(time) - now, minutes = Math.max(1, Math.ceil(left / 60000));
   return left > -60000 && minutes <= 9 ? `${minutes} min`
-    : new Date(time).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    : time.slice(11, 16);
 }
 
 const el = (tag, cls, ...children) => {

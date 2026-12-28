@@ -1,5 +1,6 @@
 /** Consultas sobre la versión activa. Los identificadores públicos son «fuente:id». */
 import type { DatabaseSync } from "node:sqlite";
+import { zoneOf } from "../web/zones.js";
 import { routeColor } from "./line-colors.ts";
 import { normalize } from "./text.ts";
 import { addDays, civilDate, serviceOrigin, toIso, weekday } from "./time.ts";
@@ -72,16 +73,16 @@ export function departures(db: DatabaseSync, stationId: string, from: number, li
           AND st.seq < (SELECT max(seq) FROM stop_times m WHERE m.version = st.version AND m.trip = st.trip)`)
       .all(v.id, id) as unknown as { trip: string; seq: number; dep: number; platform: string | null; service: string; line: string; route: string; color: string | null; destination: string }[];
 
-    const day = civilDate(from);
+    const zone = zoneOf(v.source), day = civilDate(from, zone);
     const found: { at: number; serviceDate: string; row: (typeof rows)[number] }[] = [];
     // Días anteriores que aún pueden llegar a hoy, y el siguiente por el desfase del cambio de hora.
     for (let back = Math.ceil(v.max_seconds / 86400); back >= -1; back--) {
       const serviceDate = addDays(day, -back);
       if (serviceDate < v.cover_start || serviceDate > v.cover_end) continue;
-      const active = activeServices(db, v, serviceDate), origin = serviceOrigin(serviceDate);
+      const active = activeServices(db, v, serviceDate), origin = serviceOrigin(serviceDate, zone);
       for (const row of rows) {
         const at = origin + row.dep * 1000;
-        if (active.has(row.service) && at >= from && civilDate(at) === day) found.push({ at, serviceDate, row });
+        if (active.has(row.service) && at >= from && civilDate(at, zone) === day) found.push({ at, serviceDate, row });
       }
     }
     found.sort((a, b) => a.at - b.at || a.row.line.localeCompare(b.row.line));
@@ -97,7 +98,7 @@ export function departures(db: DatabaseSync, stationId: string, from: number, li
       coverage: coverageOf(v),
       truncated: found.length > limit,
       departures: found.slice(0, limit).map(({ at, serviceDate, row }) => ({
-        line: row.line, color: routeColor(v.source, row.route, row.line, row.color), destination: row.destination, time: toIso(at), serviceDate,
+        line: row.line, color: routeColor(v.source, row.route, row.line, row.color), destination: row.destination, time: toIso(at, zone), serviceDate,
         tripId: `${v.source}:${row.trip}`, stopSequence: row.seq, stops: between(row),
         ...(row.platform ? { platform: row.platform } : {}),
       })),
@@ -114,8 +115,8 @@ export function tripDetail(db: DatabaseSync, tripId: string, serviceDate: string
     const trip = db.prepare("SELECT t.service, r.line, r.id AS route, r.color FROM trips t JOIN routes r ON r.version = t.version AND r.id = t.route WHERE t.version = ? AND t.id = ?")
       .get(v.id, id) as { service: string; line: string; route: string; color: string | null } | undefined;
     if (!trip || serviceDate < v.cover_start || serviceDate > v.cover_end || !activeServices(db, v, serviceDate).has(trip.service)) return null;
-    const origin = serviceOrigin(serviceDate);
-    const at = (s: number | null) => (s === null ? null : toIso(origin + s * 1000));
+    const zone = zoneOf(v.source), origin = serviceOrigin(serviceDate, zone);
+    const at = (s: number | null) => (s === null ? null : toIso(origin + s * 1000, zone));
     const stops = (db.prepare(`SELECT st.seq, st.arr, st.dep, g.name, p.lat, p.lon, p.platform, p.station FROM stop_times st
         JOIN stops p ON p.version = st.version AND p.id = st.stop
         JOIN stops g ON g.version = p.version AND g.id = p.station WHERE st.version = ? AND st.trip = ? ORDER BY st.seq`)

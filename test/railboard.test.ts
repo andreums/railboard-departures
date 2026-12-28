@@ -252,6 +252,23 @@ test("paradas «1.0» y línea sin nombre corto (Metro Bilbao)", async () => {
   assert.deepEqual(stationIndex(other).map((s) => [s.name, s.lines[0][0]]).sort(), [["Ariz", "MB"], ["Basauri", "MB"]]);
 });
 
+test("Lisboa va en su hora y los nombres en mayúsculas se calman", async () => {
+  const lis = mkdtempSync(join(tmpdir(), "rb-lis-"));
+  const files: Record<string, string> = {
+    "stops.txt": "stop_id,stop_name\n1,SANTA APOLONIA\n2,REBOLEIRA\n",
+    "routes.txt": "route_id,route_short_name\nA,Az\n",
+    "trips.txt": "trip_id,route_id,service_id\nt,A,s\n",
+    "stop_times.txt": "trip_id,stop_sequence,arrival_time,departure_time,stop_id\nt,1,08:00:00,08:00:00,1\nt,2,08:20:00,08:20:00,2\n",
+    "calendar_dates.txt": "service_id,date,exception_type\ns,20991231,1\n",
+  };
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(lis, name), text);
+  const other = openDb(join(lis, "lis.db"));
+  await importFeed(other, lis, { source: "metrolisboa", operator: "Metro de Lisboa" });
+  const out = departures(other, "metrolisboa:1", Date.parse("2099-12-31T07:00:00+00:00"), 5)!;
+  assert.equal(out.station.name, "Santa Apolonia");
+  assert.equal(out.departures[0].time, "2099-12-31T08:00:00+00:00");
+});
+
 const server = createApp(db);
 let base = "";
 before(async () => {

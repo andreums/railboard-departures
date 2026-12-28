@@ -5,6 +5,7 @@ import { fetchPlatforms, platformOf } from "./platforms.js";
 import { progress, progressText } from "./timeline.js";
 import { refreshRows, rowContent } from "./rows.js";
 import { icon } from "./icons.js";
+import { zoneOf } from "./zones.js";
 import { goingTo, nearest, recent, search, stationList, visited } from "./search.js";
 
 const app = document.getElementById("app");
@@ -25,24 +26,24 @@ function h(tag, attrs = {}, ...children) {
 const link = (href, attrs, ...children) => h("a", { ...attrs, href, "data-nav": true }, ...children);
 
 // ── Hora del operador ────────────────────────────────────────────────
-const nowParts = () => Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
-  timeZone: ZONE, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+const nowParts = (zone = ZONE) => Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+  timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
 }).formatToParts(new Date()).map((p) => [p.type, p.value]));
-const today = () => { const p = nowParts(); return `${p.year}-${p.month}-${p.day}`; };
+const today = (zone) => { const p = nowParts(zone); return `${p.year}-${p.month}-${p.day}`; };
 const clock = (iso) => iso.slice(11, 16);
 const longDate = (d) => new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
 const stamp = (ms) => new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: ZONE }).format(ms);
 
 /** Instante de una fecha y hora civiles del operador: prueba los dos desfases posibles. */
-function instant(date, time) {
-  for (const offset of ["+02:00", "+01:00"]) {
+function instant(date, time, zone = ZONE) {
+  for (const offset of ["+02:00", "+01:00", "+00:00"]) {
     const ms = Date.parse(`${date}T${time}:00${offset}`);
-    const s = new Intl.DateTimeFormat("en-GB", { timeZone: ZONE, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).format(ms);
+    const s = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).format(ms);
     if (s === time) return ms;
   }
   return Date.parse(`${date}T${time}:00+01:00`); // hora inexistente por el cambio
 }
-const startOfDay = (date) => new Date(instant(date, "00:00")).toISOString();
+const startOfDay = (date, zone) => new Date(instant(date, "00:00", zone)).toISOString();
 
 // ── Datos ────────────────────────────────────────────────────────────
 async function api(path) {
@@ -55,7 +56,7 @@ async function api(path) {
 /** Red primero; si falla, la respuesta guardada del mismo día. */
 async function dayTimetable(id, date) {
   try {
-    const data = await api(`/api/stations/${encodeURIComponent(id)}/departures?from=${encodeURIComponent(startOfDay(date))}&limit=2000`);
+    const data = await api(`/api/stations/${encodeURIComponent(id)}/departures?from=${encodeURIComponent(startOfDay(date, zoneOf(id)))}&limit=2000`);
     saveDay(localStorage, id, date, data);
     return { data, savedAt: null };
   } catch (e) {
@@ -184,7 +185,7 @@ function favoriteBlock(fav) {
   async function load() {
     body.replaceChildren(loading());
     try {
-      const date = today();
+      const date = today(zoneOf(fav.id));
       const { data, savedAt } = await dayTimetable(fav.id, date);
       const { status, departures } = fromInstant(data, Date.now());
       body.replaceChildren(...[savedNotice(savedAt), departures.length ? departureRows(departures.slice(0, 3), "/?inicio=1") : h("p", { class: "dim" }, emptyText(status, date))].filter(Boolean));
@@ -200,9 +201,9 @@ function favoriteBlock(fav) {
 function station(id, params) {
   const n = render;
   const chosen = params.has("dia") || params.has("hora");
-  const p = nowParts();
-  const date = params.get("dia") || today();
-  const time = params.get("hora") || (date === today() ? `${p.hour}:${p.minute}` : "00:00");
+  const zone = zoneOf(id), p = nowParts(zone);
+  const date = params.get("dia") || today(zone);
+  const time = params.get("hora") || (date === today(zone) ? `${p.hour}:${p.minute}` : "00:00");
   const here = location.pathname + location.search;
 
   const day = h("input", { type: "date", "aria-label": "Día", value: date });
@@ -241,7 +242,7 @@ function station(id, params) {
       save.hidden = false;
       save.onclick = () => { setFavorite(data.station, !isFavorite(id)); paint(); };
       paint();
-      const found = fromInstant(data, chosen ? instant(date, time) : Date.now());
+      const found = fromInstant(data, chosen ? instant(date, time, zoneOf(id)) : Date.now());
       const { status } = found;
       departures = found.departures;
       visited({ ...data.station, id });
@@ -344,7 +345,7 @@ function panel(id) {
   app.replaceChildren(h("div", { class: "panel" },
     h("div", { class: "tools" }, link(`/estacion/${encodeURIComponent(id)}`, { class: "button" }, icon("arrow-left"), "Salir"), other, full || null),
     host));
-  const unmount = mountPanel(host, { id, load: dayTimetable, today, stamp, style,
+  const unmount = mountPanel(host, { id, load: dayTimetable, today: () => today(zoneOf(id)), stamp, style,
     pick: (d) => go(trainPath(d, `/panel/${encodeURIComponent(id)}`)),
     addDay: (d) => new Date(Date.parse(`${d}T12:00:00Z`) + 86400000).toISOString().slice(0, 10) });
   document.body.classList.add("on-panel");
@@ -421,11 +422,20 @@ route();
 document.querySelector("#back").append(icon("arrow-left"));
 
 // CC BY pide citar la fuente: se añade la de cada operador que esté cargado.
+const source = (href, text) => h("a", { href, rel: "noopener" }, text);
+const BY = () => source("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0");
 const CREDITS = {
-  fgc: " Horarios de Ferrocarrils de la Generalitat de Catalunya (FGC), CC BY 4.0.",
-  euskotren: " Horarios de Euskotren: Open Data Euskadi (Moveuskadi), CC BY 4.0, actualizados a diario.",
-  metrobilbao: " Horarios de Metro Bilbao: Open Data Euskadi (Moveuskadi), CC BY 4.0, actualizados a diario.",
+  fgc: () => ["Ferrocarrils de la Generalitat de Catalunya (FGC), ", BY(), "."],
+  euskotren: () => ["Euskotren: Open Data Euskadi (Moveuskadi), ", BY(), ", actualizado a diario."],
+  metrobilbao: () => ["Metro Bilbao: Open Data Euskadi (Moveuskadi), ", BY(), ", actualizado a diario."],
+  metroligero: () => ["Metro Ligero: datos del CRTM (versión del 10-12-2026), compartidos bajo su ", source("https://www.crtm.es/licencia-de-uso", "licencia de uso"), "."],
+  metrolisboa: () => ["Metropolitano de Lisboa, dados.gov.pt, ", BY(), "."],
+  sncf: () => ["SNCF Voyageurs, en ", source("https://transport.data.gouv.fr/datasets/horaires-sncf", "transport.data.gouv.fr"), ", licencia ", source("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL"), ", actualizado a diario."],
 };
 fetch("/api/sources").then((r) => r.json())
-  .then(({ sources }) => { document.querySelector("#credits").textContent = sources.map((s) => CREDITS[s] ?? "").join(""); })
+  .then(({ sources }) => {
+    document.querySelector("#credits").replaceChildren(...sources.filter((s) => CREDITS[s]).map((s) => h("p", {}, CREDITS[s]())));
+    // El CRTM pide que se vea sin desplegar nada.
+    document.querySelector("#powered").replaceChildren(...(sources.includes("metroligero") ? [" ", source("https://www.crtm.es", "Powered by CRTM")] : []));
+  })
   .catch(() => {});

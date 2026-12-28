@@ -25,6 +25,7 @@ export function openDb(path: string): DatabaseSync {
       PRIMARY KEY (version, service));
     CREATE TABLE IF NOT EXISTS calendar_dates (version INTEGER, service TEXT, date TEXT, type INTEGER,
       PRIMARY KEY (version, date, service));
+    CREATE INDEX IF NOT EXISTS calendar_dates_service ON calendar_dates (version, service);
   `);
   // Bases creadas antes de guardar el color de la línea.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('routes') WHERE name = 'color'").get()) db.exec("ALTER TABLE routes ADD COLUMN color TEXT");
