@@ -127,6 +127,24 @@ function stationRow(s, km) {
 
 const heading = (text) => h("h2", { class: "section" }, text);
 
+/** «Acerca de»: qué es, de quién son los datos y qué sale del móvil. */
+function about() {
+  const out = (href, text) => h("a", { href, rel: "noopener" }, text);
+  app.replaceChildren(h("div", { class: "acerca" },
+    h("h1", {}, "Acerca de Railboard"),
+    h("p", {}, "Horarios de tren, metro y tranvía en el móvil, con tiempo real donde lo hay."),
+    heading("Proyecto educativo"),
+    h("p", {}, "No es oficial ni tiene relación con Renfe, Adif ni ningún otro operador. Para decidir un viaje, confirma en sus canales."),
+    heading("Datos"),
+    h("p", {}, "Los horarios son los que publica cada operador. El tiempo real de Renfe llega de sus datos abiertos y de los paneles de Adif, y el de Metrovalencia, de su web. El detalle está en «Fuentes y licencias», al pie."),
+    heading("Privacidad"),
+    h("p", {}, "Tus estaciones guardadas y recientes se quedan en este móvil, y la ubicación de «cerca de mí» no sale de él."),
+    h("p", {}, "Al mirar una estación de Renfe, tu navegador se conecta directamente con Adif, que ve tu dirección IP. El servidor de Railboard guarda registros de acceso habituales."),
+    heading("Autor"),
+    h("p", {}, "Andrés Martínez Soto · ", out("https://www.andresmartinezsoto.eu", "andresmartinezsoto.eu")),
+    h("p", {}, "Código abierto con licencia MIT en ", out("https://github.com/andreums/railboard-departures", "GitHub"), ".")));
+}
+
 /** Botón y resultados de «cerca de mí». La ubicación no sale del móvil. */
 function nearby() {
   const out = h("div");
@@ -428,6 +446,7 @@ function paintTabs() {
     tab("/?inicio=1", "house", "Inicio", path === "/"),
     tab("/buscar", "search", "Buscar", path === "/buscar"),
     last ? tab(`/panel/${encodeURIComponent(last)}`, "monitor", "Panel", path.startsWith("/panel/")) : null,
+    tab("/acerca", "info", "Acerca de", path === "/acerca"),
   ].filter(Boolean));
 }
 
@@ -437,13 +456,14 @@ function route() {
   leave = null;
   const url = new URL(location.href);
   const [, kind, raw] = url.pathname.split("/");
-  setBack(kind === "estacion" || kind === "buscar" ? "/?inicio=1" : null);
+  setBack(kind === "estacion" || kind === "buscar" || kind === "acerca" ? "/?inicio=1" : null);
   paintTabs();
   scrollTo(0, 0);
   if (kind === "estacion" && raw) leave = station(decodeURIComponent(raw), url.searchParams);
   else if (kind === "panel" && raw) leave = panel(decodeURIComponent(raw));
   else if (kind === "tren" && raw) leave = train(decodeURIComponent(raw), url.searchParams);
   else if (kind === "buscar") finder(url.searchParams);
+  else if (kind === "acerca") about();
   else home();
 }
 

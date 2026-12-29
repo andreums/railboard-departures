@@ -46,6 +46,9 @@ footer a { color:inherit; }
 footer summary { display:inline-block; min-height:var(--s5); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
 footer p { margin:var(--s2) 0; }
 footer .about { margin:0 0 var(--s2); }
+.acerca p { margin-block:var(--s2); }
+.acerca a { color:inherit; text-underline-offset:3px; }
+.acerca .section { margin-top:var(--s4); }
 
 /* Fila de tren. Primero hora, destino y vía; después paradas y número. */
 li.train > a, li.row > div, button.train { display:grid; grid-template-columns:80px minmax(0,1fr) auto; grid-template-areas:"eta main via"; gap:0 var(--s2); align-items:start; width:100%; padding:var(--s2) var(--s3); min-height:var(--row); }
