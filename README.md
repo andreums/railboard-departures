@@ -14,7 +14,7 @@ Horarios de tren, metro y tranvía en el móvil, con tiempo real donde lo hay. P
 
 | Operador | Código | Tiempo real |
 |---|---|---|
-| Renfe Cercanías | `renfe` | Retrasos, supresiones y vías |
+| Renfe Cercanías | `renfe` | Retrasos, supresiones, vías y avisos |
 | Renfe AVE y Larga Distancia | `renfeld` | Retrasos, supresiones y vías |
 | Metrovalencia | `metrovalencia` | Próximos trenes |
 | FGC, TRAM d'Alacant, Euskotren, Metro Bilbao | `fgc`, `tramalacant`, `euskotren`, `metrobilbao` | — |

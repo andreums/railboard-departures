@@ -9,6 +9,7 @@ import { installButton } from "./install.js";
 import { zoneOf } from "./zones.js";
 import { fetchArrivals, fetchDelays, liveOf, mergeArrivals, withDelays, withStation, adifOnly, byTime } from "./live.js";
 import { fetchStation } from "./adif.js";
+import { mountAlerts } from "./alerts.js";
 import { feedBadge, feedKind, feedState, modeIcon } from "./status.js";
 import { goingTo, nearest, recent, search, stationList, visited } from "./search.js";
 
@@ -93,8 +94,12 @@ const gone = (id) => h("div", { class: "notice" },
 
 const trainPath = (d, context) => `/tren/${encodeURIComponent(d.tripId)}?${new URLSearchParams({ fecha: d.serviceDate, parada: d.stopSequence, volver: context })}`;
 
-function departureRows(list, context) {
-  const ul = h("ul", {}, list.map((d) => h("li", { class: "row train" }, d.live || d.external ? h("div", {}, rowContent(d)) : link(trainPath(d, context), {}, rowContent(d)))));
+/** Recorrido de un tren que solo está en el panel de Adif: se vuelve a pedir el de esa estación. */
+const adifPath = (d, stationId, context) => `/tren/${d.tripId}?${new URLSearchParams({ estacion: stationId, volver: context })}`;
+
+function departureRows(list, context, stationId) {
+  const ul = h("ul", {}, list.map((d) => h("li", { class: "row train" }, d.live ? h("div", {}, rowContent(d))
+    : link(d.external ? adifPath(d, stationId, context) : trainPath(d, context), {}, rowContent(d)))));
   requestAnimationFrame(() => refreshRows(ul));
   return ul;
 }
@@ -222,7 +227,7 @@ function favoriteBlock(fav) {
       const departures = mergeArrivals(found.departures, arrivals);
       const state = feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt), adif });
       const status = departures.length ? "ok" : found.status;
-      body.replaceChildren(...[feedBadge(state, timeNow(zoneOf(fav.id))), savedNotice(savedAt), departures.length ? departureRows(departures.slice(0, 3), "/?inicio=1") : h("p", { class: "dim" }, emptyText(status, date))].filter(Boolean));
+      body.replaceChildren(...[feedBadge(state, timeNow(zoneOf(fav.id))), savedNotice(savedAt), departures.length ? departureRows(departures.slice(0, 3), "/?inicio=1", fav.id) : h("p", { class: "dim" }, emptyText(status, date))].filter(Boolean));
       paintPlatforms(body, fav.id);
     } catch (e) {
       body.replaceChildren(e.code === "station_not_found" ? gone(fav.id) : failure(errorText(e), load));
@@ -254,11 +259,13 @@ function station(id, params) {
     oninput: () => filter() });
   function filter() {
     const shown = goingTo(departures, where.value, line);
-    list.replaceChildren(shown.length ? departureRows(shown, here) : h("p", { class: "notice" }, "Ningún tren de los que quedan pasa por ahí."));
+    list.replaceChildren(shown.length ? departureRows(shown, here, id) : h("p", { class: "notice" }, "Ningún tren de los que quedan pasa por ahí."));
     paintPlatforms(list, id);
   }
+  const notices = h("div");
   app.replaceChildren(h("div", { class: "head" }, title, save),
-    h("div", { class: "when" }, day, hour, chosen ? link(location.pathname, { class: "button" }, icon("clock"), "Ahora") : null), where, chips, body);
+    h("div", { class: "when" }, day, hour, chosen ? link(location.pathname, { class: "button" }, icon("clock"), "Ahora") : null), notices, where, chips, body);
+  const unmountAlerts = mountAlerts(notices, id);
 
   /** `quiet` refresca sin vaciar la pantalla. */
   async function load(quiet) {
@@ -278,29 +285,33 @@ function station(id, params) {
       save.onclick = () => { setFavorite(data.station, !isFavorite(id)); paint(); };
       paint();
       const kind = feedKind(id);
+      visited({ ...data.station, id });
+      /** `pending`: aún no se sabe nada del tiempo real; se ve el horario sin decir que ha fallado. */
+      const draw = (delays, adif, arrivals, pending) => {
+        const found = fromInstant({ ...data, departures: [...withStation(withDelays(data.departures, delays ?? {}), adif), ...adifOnly(data.departures, adif)].sort(byTime) }, chosen ? instant(date, time, zoneOf(id)) : Date.now());
+        departures = mergeArrivals(found.departures, arrivals);
+        const status = departures.length ? "ok" : found.status;
+        where.hidden = !departures.length;
+        const lines = new Map(departures.map((d) => [d.line, d.color]));
+        chips.replaceChildren(...(lines.size > 1 ? [...lines].sort(([a], [b]) => a.localeCompare(b, "es", { numeric: true })) : []).map(([name, color]) =>
+          h("button", { class: "chip", "aria-pressed": String(line === name), onclick: (e) => {
+            line = line === name ? "" : name;
+            for (const chip of chips.children) chip.setAttribute("aria-pressed", String(chip === e.currentTarget && line !== ""));
+            filter();
+          } }, badge(name, color))));
+        body.replaceChildren(...[
+          pending ? null : feedBadge(feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt), later: chosen, adif }), timeNow(zone)),
+          h("p", { class: "dim" }, `${data.station.operator} · ${longDate(date)}`),
+          savedNotice(savedAt),
+          departures.length ? list : h("p", { class: "notice" }, emptyText(status, date)),
+        ].filter(Boolean));
+        if (departures.length) filter();
+      };
+      if (quiet !== true) draw(null, null, null, true); // el horario no espera al tiempo real
       const [delays, adif] = kind === "delays" && !savedAt ? await Promise.all([fetchDelays(id), chosen ? null : promptly(fetchStation(id))]) : [null, null];
-      if (n !== render) return;
-      const found = fromInstant({ ...data, departures: [...withStation(withDelays(data.departures, delays ?? {}), adif), ...adifOnly(data.departures, adif)].sort(byTime) }, chosen ? instant(date, time, zoneOf(id)) : Date.now());
       const arrivals = kind === "arrivals" && !chosen && !savedAt ? await fetchArrivals(id) : null;
       if (n !== render) return;
-      departures = mergeArrivals(found.departures, arrivals);
-      const status = departures.length ? "ok" : found.status;
-      visited({ ...data.station, id });
-      where.hidden = !departures.length;
-      const lines = new Map(departures.map((d) => [d.line, d.color]));
-      chips.replaceChildren(...(lines.size > 1 ? [...lines].sort(([a], [b]) => a.localeCompare(b, "es", { numeric: true })) : []).map(([name, color]) =>
-        h("button", { class: "chip", "aria-pressed": String(line === name), onclick: (e) => {
-          line = line === name ? "" : name;
-          for (const chip of chips.children) chip.setAttribute("aria-pressed", String(chip === e.currentTarget && line !== ""));
-          filter();
-        } }, badge(name, color))));
-      body.replaceChildren(...[
-        feedBadge(feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt), later: chosen, adif }), timeNow(zone)),
-        h("p", { class: "dim" }, `${data.station.operator} · ${longDate(date)}`),
-        savedNotice(savedAt),
-        departures.length ? list : h("p", { class: "notice" }, emptyText(status, date)),
-      ].filter(Boolean));
-      if (departures.length) filter();
+      draw(delays, adif, arrivals, false);
     } catch (e) {
       if (n !== render) return;
       body.replaceChildren(e.code === "station_not_found" ? gone(id) : failure(errorText(e), load));
@@ -313,7 +324,7 @@ function station(id, params) {
     paintPlatforms(body, id);
     refreshRows(body);
   }, 30000);
-  return () => clearInterval(timer);
+  return () => { clearInterval(timer); unmountAlerts(); };
 }
 
 function train(id, params) {
@@ -325,6 +336,7 @@ function train(id, params) {
   const body = h("div", {}, loading());
   setBack(back);
   app.replaceChildren(body);
+  if (id.startsWith("adif:")) return adifTrain(id.slice(5), params.get("estacion") ?? "", back, body);
 
   let stops = null, delay = 0, cancelled = false;
   async function follow() {
@@ -391,6 +403,39 @@ function train(id, params) {
   return () => clearInterval(timer);
 }
 
+/** Recorrido desde esta estación, con las horas y el retraso que da Adif. */
+function adifTrain(number, stationId, back, body) {
+  const n = render;
+  async function load() {
+    const [trains, stations] = await Promise.all([fetchStation(stationId), stationList().catch(() => [])]);
+    if (n !== render) return;
+    const t = trains?.[number];
+    if (!t?.route) {
+      return body.replaceChildren(h("div", { class: "notice" },
+        h("p", {}, trains ? "Este tren ya no está en el panel de Adif." : "El panel de Adif no responde."),
+        link(back, { class: "button" }, "Volver a los horarios")));
+    }
+    const known = new Map(stations.map((s) => [s.id, s.name]));
+    const idOf = (code) => [`renfe:${code}`, `renfeld:${code}`].find((key) => known.has(key));
+    const here = known.get(stationId) ?? "Esta estación";
+    const stops = [{ name: here, id: stationId, time: t.time }, ...t.route.map((s) => ({ ...s, id: idOf(s.code) }))];
+    const late = Math.round(t.delay / 60);
+    body.replaceChildren(
+      h("h1", { class: "journey" }, badge(t.line, t.color), h("span", {}, here, " ", icon("arrow-right"), h("span", { class: "sr" }, " a "), " ", t.to)),
+      h("p", { class: "dim" }, `Tren ${number} · recorrido y horas según Adif`),
+      h("p", { class: `where${t.cancelled || late >= 2 ? " late" : ""}`, role: "status" }, t.cancelled ? "Tren suprimido" : late >= 2 ? `${late} min de retraso` : ""),
+      h("ol", { class: "timeline", style: `--route:${t.color ?? "var(--line)"}` }, stops.map((s, i) => {
+        const content = [h("span", { class: "time" }, s.time ? clock(s.time) : "—"), h("span", { class: "rail", "aria-hidden": "true" }), h("span", {}, s.name),
+          h("span", { class: i ? "dim" : "via" }, !i && t.platform ? `Vía ${t.platform}` : "")];
+        return h("li", { class: `stop${i ? "" : " selected"}` }, s.id ? link(`/panel/${encodeURIComponent(s.id)}`, {}, ...content) : h("div", {}, ...content));
+      })));
+  }
+  body.replaceChildren(loading());
+  load();
+  const timer = setInterval(() => { if (!document.hidden) load(); }, 60000);
+  return () => clearInterval(timer);
+}
+
 function panel(id) {
   const host = h("div", { class: "board" });
   const full = document.documentElement.requestFullscreen &&
@@ -405,19 +450,25 @@ function panel(id) {
     route();
   } }, icon("repeat"), STYLES[following]);
   other.setAttribute("aria-label", `Ver panel ${STYLES[following]}`);
+  const notices = h("div", { class: "panel-alerts" });
   app.replaceChildren(h("div", { class: "panel" },
     h("div", { class: "tools" }, link("/?inicio=1", { class: "button", "data-back": "" }, icon("arrow-left"), "Salir"),
       link(`/estacion/${encodeURIComponent(id)}`, { class: "button" }, icon("clock"), "Horario"), other, full || null),
-    host));
+    h("div", { class: "panel-main" }, notices, host)));
+  const unmountAlerts = mountAlerts(notices, id);
   const unmount = mountPanel(host, { id, load: dayTimetable, today: () => today(zoneOf(id)), stamp, style,
-    // Los que vienen solo de Adif o del tiempo real no tienen recorrido.
-    pick: (d) => d.external || d.live || go(trainPath(d, `/panel/${encodeURIComponent(id)}`)),
+    // Los del tiempo real de Metrovalencia no tienen recorrido.
+    pick: (d) => {
+      const here = `/panel/${encodeURIComponent(id)}`;
+      if (!d.live) go(d.external ? adifPath(d, id, here) : trainPath(d, here));
+    },
     seen: (s) => visited({ ...s, id }),
     addDay: (d) => new Date(Date.parse(`${d}T12:00:00Z`) + 86400000).toISOString().slice(0, 10) });
   document.body.classList.add("on-panel");
   remember(id);
   return () => {
     unmount();
+    unmountAlerts();
     document.body.classList.remove("on-panel");
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };

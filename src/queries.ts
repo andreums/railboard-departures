@@ -138,6 +138,30 @@ export function tripDetail(db: DatabaseSync, tripId: string, serviceDate: string
 export interface StationEntry { id: string; name: string; operator: string; lat: number | null; lon: number | null; lines: [string, string][] }
 const indexCache = new WeakMap<DatabaseSync, { key: string; stations: StationEntry[] }>();
 
+/**
+ * Las estaciones de una versión, con sus líneas, ya guardadas: recorrer todas sus horas lleva segundos,
+ * así que lo hace la importación y no quien está consultando.
+ */
+export function saveStations(db: DatabaseSync, v: { id: number; source: string; operator: string }): StationEntry[] {
+  const lines = new Map<string, Map<string, string>>();
+  const served = db.prepare(`SELECT DISTINCT p.station, r.id AS route, r.line, r.color FROM stop_times st
+      JOIN stops p ON p.version = st.version AND p.id = st.stop
+      JOIN trips t ON t.version = st.version AND t.id = st.trip
+      JOIN routes r ON r.version = t.version AND r.id = t.route WHERE st.version = ?`)
+    .all(v.id) as unknown as { station: string; route: string; line: string; color: string | null }[];
+  for (const s of served) {
+    if (!lines.has(s.station)) lines.set(s.station, new Map());
+    lines.get(s.station)!.set(s.line, routeColor(v.source, s.route, s.line, s.color));
+  }
+  const stations = (db.prepare("SELECT id, name, lat, lon FROM stops WHERE version = ? AND station = id").all(v.id) as unknown as { id: string; name: string; lat: number | null; lon: number | null }[])
+    .filter((s) => lines.has(s.id))
+    .map((s) => ({ id: `${v.source}:${s.id}`, name: s.name, operator: v.operator, lat: s.lat, lon: s.lon,
+      lines: [...lines.get(s.id)!].sort(([a], [b]) => a.localeCompare(b, "es", { numeric: true })) }));
+  // Si otro proceso está escribiendo, se guardará la próxima vez.
+  try { db.prepare("INSERT OR REPLACE INTO station_index (version, json) VALUES (?, ?)").run(v.id, JSON.stringify(stations)); } catch { /* ocupada */ }
+  return stations;
+}
+
 /** Todas las estaciones con sus líneas, para buscar en el propio móvil. Se recalcula solo tras una importación. */
 export function stationIndex(db: DatabaseSync): StationEntry[] {
   return snapshot(db, () => {
@@ -145,21 +169,10 @@ export function stationIndex(db: DatabaseSync): StationEntry[] {
     const key = versions.map((v) => v.id).join();
     const cached = indexCache.get(db);
     if (cached?.key === key) return cached.stations;
+    const saved = db.prepare("SELECT json FROM station_index WHERE version = ?");
     const stations = versions.flatMap((v) => {
-      const lines = new Map<string, Map<string, string>>();
-      const served = db.prepare(`SELECT DISTINCT p.station, r.id AS route, r.line, r.color FROM stop_times st
-          JOIN stops p ON p.version = st.version AND p.id = st.stop
-          JOIN trips t ON t.version = st.version AND t.id = st.trip
-          JOIN routes r ON r.version = t.version AND r.id = t.route WHERE st.version = ?`)
-        .all(v.id) as unknown as { station: string; route: string; line: string; color: string | null }[];
-      for (const s of served) {
-        if (!lines.has(s.station)) lines.set(s.station, new Map());
-        lines.get(s.station)!.set(s.line, routeColor(v.source, s.route, s.line, s.color));
-      }
-      return (db.prepare("SELECT id, name, lat, lon FROM stops WHERE version = ? AND station = id").all(v.id) as unknown as { id: string; name: string; lat: number | null; lon: number | null }[])
-        .filter((s) => lines.has(s.id))
-        .map((s) => ({ id: `${v.source}:${s.id}`, name: s.name, operator: v.operator, lat: s.lat, lon: s.lon,
-          lines: [...lines.get(s.id)!].sort(([a], [b]) => a.localeCompare(b, "es", { numeric: true })) }));
+      const row = saved.get(v.id) as { json: string } | undefined;
+      return row ? JSON.parse(row.json) as StationEntry[] : saveStations(db, v);
     });
     indexCache.set(db, { key, stations });
     return stations;

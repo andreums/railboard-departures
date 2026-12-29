@@ -79,7 +79,7 @@ button.train .stops.run { -webkit-mask-image:linear-gradient(90deg, transparent,
 .where.late { color:var(--delay); }
 .stop { background:var(--card); }
 .stop:nth-child(even) { background:var(--alt); }
-.stop > a { display:grid; grid-template-columns:72px var(--s4) 1fr auto; gap:var(--s3); align-items:center; min-height:var(--bar); padding:0 var(--s3); color:inherit; text-decoration:none; }
+.stop > a, .stop > div { display:grid; grid-template-columns:72px var(--s4) 1fr auto; gap:var(--s3); align-items:center; min-height:var(--bar); padding:0 var(--s3); color:inherit; text-decoration:none; }
 .stop .time { font-size:var(--t-l); line-height:var(--l-l); }
 .rail { position:relative; align-self:stretch; }
 .rail::before { content:""; position:absolute; left:9px; width:6px; top:0; bottom:0; background:var(--route); }
@@ -88,7 +88,7 @@ button.train .stops.run { -webkit-mask-image:linear-gradient(90deg, transparent,
 /* Las paradas van centradas en la vía y en su fila, sea cual sea su tamaño. */
 .rail::after { content:""; position:absolute; box-sizing:border-box; left:50%; top:50%; transform:translate(-50%,-50%); width:var(--s3); height:var(--s3); border-radius:50%; background:var(--navy); border:3px solid var(--route); }
 .stop:first-child .rail::after, .stop:last-child .rail::after { width:var(--s4); height:var(--s4); border-width:5px; }
-.stop.past > a > * { opacity:.45; }
+.stop.past > * > * { opacity:.45; }
 .stop.selected { background:var(--mark); }
 /* El tren sobre la vía: encima de su parada o entre la anterior y la siguiente. */
 .stop.here .rail::after { width:var(--s4); height:var(--s4); background:var(--ink); border-width:4px; }
@@ -104,6 +104,7 @@ button.train .stops.run { -webkit-mask-image:linear-gradient(90deg, transparent,
 .panel { position:fixed; inset:0; background:var(--navy); color:#fff; display:flex; flex-direction:column; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .panel .tools { order:2; display:flex; gap:var(--s2); align-items:center; justify-content:space-between; padding:var(--s2) var(--s3); font-size:var(--t-s); line-height:var(--l-s); background:#08152f; }
 .panel .tools .button, .panel .tools button { min-height:40px; flex:1 1 auto; min-width:0; padding-inline:var(--s1); gap:var(--s1); white-space:nowrap; }
+.panel .panel-main { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
 .panel .board { flex:1; min-height:0; display:flex; flex-direction:column; }
 .panel .board > svg { cursor:pointer; }
 .panel .board > .tft { flex:1; min-height:0; }
@@ -130,7 +131,7 @@ button.train .stops.run { -webkit-mask-image:linear-gradient(90deg, transparent,
 /* Móvil: listas de borde a borde y el resto alineado al margen de 16. */
 @media (max-width: 640px) {
   main { padding-inline:0; }
-  main :is(h1, p, .head, .when, .notice, .feed, .install, .find, .searchbox, .wide, .where-to, .chips, .section), main > .button, main > input { margin-inline:var(--s3); }
+  main :is(h1, p, .head, .when, .notice, .feed, .install, .find, .searchbox, .wide, .where-to, .chips, .section, .alerts), main > .button, main > input { margin-inline:var(--s3); }
   main :is(.head h1, .notice p) { margin-inline:0; }
   main :is(.searchbox, .wide, .where-to), main > input[type=search] { width:calc(100% - var(--s5)); }
   .find input { width:100%; }
@@ -164,7 +165,7 @@ body { padding-bottom:calc(env(safe-area-inset-bottom) + var(--tabs)); }
 /* Con el móvil girado, los botones del panel van en una columna y no tapan filas. */
 @media (orientation: landscape) and (max-height: 500px) {
   .panel { flex-direction:row; }
-  .panel .board { order:1; min-width:0; }
+  .panel .panel-main { order:1; }
   .panel .tools { order:2; flex-direction:column; justify-content:center; padding:var(--s1); }
   .panel .tools > * { flex:none !important; flex-direction:column; gap:var(--s1); min-width:64px; font-size:var(--t-xs); line-height:var(--l-xs); padding:var(--s2) var(--s1); }
   .tft-feed .feed, .solari-feed .feed { padding-block:var(--s1); font-size:var(--t-xs); }
@@ -222,3 +223,11 @@ button:active, .button:active, .searchbox:active { transform:scale(.98); }
 .skeleton i { height:var(--s3); border-radius:var(--radius); background:var(--field); animation:pulse 1.2s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity:.45; } }
 @media (prefers-reduced-motion: reduce) { .skeleton i { animation:none; } button:active, .button:active, .searchbox:active { transform:none; } }
+
+/* Avisos de la estación: plegados, para que no tapen las salidas. */
+.alerts { margin-block:var(--s2); border:1px solid color-mix(in srgb, var(--delay) 55%, transparent); border-radius:var(--radius); background:color-mix(in srgb, var(--delay) 12%, var(--bg)); font-size:var(--t-s); line-height:var(--l-s); }
+.alerts summary { display:flex; align-items:center; gap:var(--s2); min-height:var(--tap); padding:0 var(--s3); cursor:pointer; font-weight:700; }
+.alerts summary .icon { color:var(--delay); }
+.alerts ul { max-height:40vh; overflow:auto; margin:0; }
+.alerts li { padding:var(--s2) var(--s3); border-top:1px solid var(--line); }
+.panel-alerts .alerts { margin:0; border-width:0 0 1px; border-radius:0; }

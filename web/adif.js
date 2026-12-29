@@ -25,6 +25,11 @@ function lineOf(product = "") {
 export function parseAdif(message) {
   const out = {};
   const name = (stop) => message.stations?.[String(stop?.code ?? "").replace(/^0+/, "")]?.name?.[0];
+  /** Paradas a partir de esta estación, con su código como el de los horarios (5 cifras) y la llegada. */
+  const routeOf = (t, to) => {
+    const list = (t.journey_stops_destination ?? []).map((s) => ({ name: name(s), code: String(s.code ?? "").padStart(5, "0"), ...(s.arrival_time ? { time: s.arrival_time } : {}) })).filter((s) => s.name);
+    return list.at(-1)?.name === to ? list : [...list, { name: to, code: String(t.destinations[0].code).padStart(5, "0") }];
+  };
   for (const t of message.trains ?? []) {
     const number = t.technical_number_out?.replace(/^0+/, "");
     if (!number || !t.departure_time) continue;
@@ -36,7 +41,7 @@ export function parseAdif(message) {
       // «scheduled»: aún no circula, así que un retraso cero no quiere decir que vaya en hora.
       ...(t.status === "running" ? { running: true } : {}),
       ...(/cancel|suppress/i.test(t.status ?? "") ? { cancelled: true } : {}),
-      ...(to ? { to, line, ...(color ? { color } : {}), stops: (t.journey_stops_destination ?? []).map(name).filter((s) => s && s !== to) } : {}) };
+      ...(to ? { to, line, ...(color ? { color } : {}), stops: (t.journey_stops_destination ?? []).map(name).filter((s) => s && s !== to), route: routeOf(t, to) } : {}) };
   }
   return out;
 }

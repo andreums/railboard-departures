@@ -1,0 +1,18 @@
+# Pregunta al sitio publicado si algo falla. Si la ejecución falla, GitHub avisa por correo.
+# El panel de Adif no se puede vigilar desde aquí: solo contesta a navegadores.
+name: Vigilancia
+on:
+  schedule:
+    - cron: "17 6,16 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  estado:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar el estado
+        run: |
+          code=$(curl --silent --show-error --max-time 60 --retry 3 --retry-delay 60 --retry-all-errors --fail-with-body \
+            --output estado.json --write-out '%{http_code}' https://horarios.andresmartinezsoto.eu/api/health) || true
+          cat estado.json; echo
+          test "$code" = 200

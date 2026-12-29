@@ -12,6 +12,8 @@ Solo lectura (`GET`), JSON. La usa la propia app; no hay compromiso de estabilid
 | `/api/delays` | `trips` (retraso en segundos o `cancelled`) y `live` (operadores cuya fuente responde) |
 | `/api/stations/{id}/platforms` | `platforms`: vía por viaje (Cercanías) |
 | `/api/stations/{id}/arrivals` | `arrivals` de Metrovalencia y `ok` |
+| `/api/stations/{id}/alerts` | `alerts` (`text` y `lines`; vacías si es de la estación) y `ok`. `ok: false` es que no se sabe. Solo Renfe |
+| `/api/health` | `ok`, `problems` y `warnings`. Responde 503 si hay problemas |
 
 `ok: false` significa que no hay tiempo real ahora, que no es lo mismo que una lista vacía.
 

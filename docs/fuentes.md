@@ -75,6 +75,8 @@ Primero Cercanías (València Nord y una segunda estación). Empalme, cuando se 
 
 Sin activar: Metro de Madrid (CRTM): la descarga probada respondió 403.
 
+Avisos de incidencias: gtfsrt.renfe.com/alerts.json (CC BY 4.0).
+
 Retrasos y supresiones de Renfe: gtfsrt.renfe.com/trip_updates.json (Cercanías) y trip_updates_LD.json (AVE y Larga Distancia), CC BY 4.0.
 
 Llegadas en directo de Metrovalencia: www.metrovalencia.es/wp-admin/admin-ajax.php (acción info-estacion). Es la consulta interna de su web, sin condiciones publicadas; como mucho una petición por estación cada 30 s. `RAILBOARD_ARRIVALS=""` la desactiva.

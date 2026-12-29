@@ -21,6 +21,7 @@ export function openDb(path: string): DatabaseSync {
       arr INTEGER, dep INTEGER, pickup INTEGER, PRIMARY KEY (version, trip, seq));
     CREATE INDEX IF NOT EXISTS stop_times_stop ON stop_times (version, stop);
     CREATE INDEX IF NOT EXISTS stops_station ON stops (version, station);
+    CREATE TABLE IF NOT EXISTS station_index (version INTEGER PRIMARY KEY, json TEXT);
     CREATE TABLE IF NOT EXISTS calendar (version INTEGER, service TEXT, days TEXT, start TEXT, end TEXT,
       PRIMARY KEY (version, service));
     CREATE TABLE IF NOT EXISTS calendar_dates (version INTEGER, service TEXT, date TEXT, type INTEGER,

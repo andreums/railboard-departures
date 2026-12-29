@@ -44,12 +44,14 @@ flowchart LR
 | `delays.ts` | Retrasos y supresiones (GTFS-RT «trip updates») |
 | `platforms.ts` | Vías (GTFS-RT «vehicle positions») |
 | `arrivals.ts` | Próximos trenes de Metrovalencia |
+| `alerts.ts` | Avisos de Renfe por estación y línea (GTFS-RT «alerts») |
+| `health.ts`, `schedule.ts` | Estado para la vigilancia; cuándo toca importar |
 
 ### Importación
 
 Cada operador es una **versión** completa en la base. `importFeed` carga la candidata dentro de una transacción, comprueba referencias y vigencia y solo entonces mueve el puntero de `sources`; las consultas siguen viendo la anterior hasta el `COMMIT`. Si algo no valida, no cambia nada.
 
-Tablas: `sources` (versión activa), `versions`, `stops`, `routes`, `trips`, `stop_times`, `calendar`, `calendar_dates`.
+Tablas: `sources` (versión activa), `versions`, `stops`, `routes`, `trips`, `stop_times`, `calendar`, `calendar_dates`, `station_index`.
 
 ### Identificadores y horas
 
@@ -68,6 +70,7 @@ Tablas: `sources` (versión activa), `versions`, `stops`, `routes`, `trips`, `st
 | `live.js` | Tiempo real sobre el horario |
 | `adif.js` | Panel de Adif: el navegador conecta directamente (el servidor recibe un 403) |
 | `status.js` | Qué tiempo real hay y cómo está |
+| `alerts.js` | Franja de avisos en la estación y el panel |
 | `search.js`, `cache.js`, `timeline.js`, `platforms.js`, `zones.js` | Búsqueda, copia sin conexión, posición en el recorrido, vías y husos |
 | `install.js`, `sw.js` | Instalación como app y carcasa sin conexión |
 
@@ -75,7 +78,7 @@ Tablas: `sources` (versión activa), `versions`, `stops`, `routes`, `trips`, `st
 
 1. `withDelays`: retrasos de GTFS-RT (`+N min`, «en hora», «Suprimido»).
 2. `withStation`: lo que dice Adif en esa estación **manda** (vía, retraso, supresión). Se cruza por número de tren y solo si la hora programada difiere menos de 30 minutos.
-3. `adifOnly`: los trenes del panel que no están en el horario de la estación (AVE, Iryo, Ouigo, Regionales…) se añaden con su destino, paradas y vía. No tienen recorrido que abrir.
+3. `adifOnly`: los trenes del panel que no están en el horario de la estación (AVE, Iryo, Ouigo, Regionales…) se añaden con su destino, paradas y vía. Su recorrido (`/tren/adif:N?estacion=…`) va desde esa estación, con las horas de Adif.
 4. `mergeArrivals`: en Metrovalencia, los próximos trenes sustituyen a los programados de su línea y destino.
 
 ### Sin conexión
@@ -86,7 +89,9 @@ El service worker guarda la carcasa (`SHELL` en `sw.js`; **hay que subir `CACHE`
 
 - Las llegadas de Metrovalencia y el panel de Adif son consultas internas de sus webs, no APIs publicadas: pueden cambiar sin aviso y sus condiciones no están confirmadas. Cada una se desactiva con una variable vacía.
 - El panel de Adif envía todos los trenes de la estación (cientos de KB); el navegador se queda con hora, retraso, vía y supresión, y pregunta como mucho cada 60 s. Adif ve la IP de quien mira. Las supresiones llegan como `status: "cancelled"`; aún no se ha visto ninguna en real. La forma de conectar y los campos se han contrastado con la fuente `adif` de [destinoteca](https://github.com/oierlauzi/destinoteca).
-- El recorrido de un tren no usa Adif.
-- El índice de estaciones se calcula al arrancar y tras cada importación.
+- El recorrido de un tren del horario no usa Adif. El de un tren que solo está en Adif empieza en la estación consultada y desaparece cuando el panel deja de darlo.
+- Si un aviso de Renfe no llega, no se enseña nada: nunca «sin incidencias».
+- El índice de estaciones lo calcula la importación, una vez por versión (tabla `station_index`): el servidor solo lo lee.
+- Al arrancar no se importa si los datos tienen menos de `RAILBOARD_IMPORT_HOURS`.
 
 Las especificaciones por cambio están en `openspec/changes/`.

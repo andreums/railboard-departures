@@ -1,10 +1,11 @@
 /** Carga una versión candidata y la activa en la misma transacción solo si valida. */
 import type { DatabaseSync } from "node:sqlite";
 import { openFeed, type Feed, type Row } from "./gtfs-files.ts";
+import { saveStations } from "./queries.ts";
 import { normalize } from "./text.ts";
 import { civilDate, gtfsSeconds, isDate } from "./time.ts";
 
-const TABLES = ["stops", "routes", "trips", "stop_times", "calendar", "calendar_dates"];
+const TABLES = ["stops", "routes", "trips", "stop_times", "calendar", "calendar_dates", "station_index"];
 const REQUIRED = ["stops.txt", "routes.txt", "trips.txt", "stop_times.txt"];
 
 /** Algunos feeds gritan los nombres («PINAR DE CHAMARTIN»). */
@@ -125,6 +126,7 @@ export async function importFeed(db: DatabaseSync, path: string, o: ImportOption
     if (c.end < civilDate(now)) throw new Error(`El horario caducó el ${c.end}`);
     const max = (db.prepare("SELECT max(max(ifnull(arr,0), ifnull(dep,0))) AS m FROM stop_times WHERE version = ?").get(v) as { m: number }).m;
     db.prepare("UPDATE versions SET cover_start = ?, cover_end = ?, max_seconds = ?, updated = ? WHERE id = ?").run(c.start, c.end, max, feed.updated, v);
+    saveStations(db, { id: v, source: o.source, operator: o.operator });
     db.prepare("INSERT INTO sources VALUES (?,?) ON CONFLICT (source) DO UPDATE SET version = excluded.version").run(o.source, v);
     for (const t of TABLES) db.prepare(`DELETE FROM ${t} WHERE version IN (SELECT id FROM versions WHERE source = ? AND id <> ?)`).run(o.source, v);
     db.prepare("DELETE FROM versions WHERE source = ? AND id <> ?").run(o.source, v);

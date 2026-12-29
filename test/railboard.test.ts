@@ -28,6 +28,10 @@ import { withDelays } from "../web/live.js";
 import { platformOf } from "../web/platforms.js";
 import { lineColor, NEUTRAL } from "../src/line-colors.ts";
 
+import { liveAlerts, parseAlerts } from "../src/alerts.ts";
+import { health } from "../src/health.ts";
+import { nextImport } from "../src/schedule.ts";
+
 const FIXTURE = fileURLToPath(new URL("./fixtures/gtfs", import.meta.url));
 const NOW = Date.parse("2026-12-28T10:00:00+01:00");
 const OPTS = { source: "renfe", operator: "Renfe Cercanías", now: NOW };
@@ -38,6 +42,10 @@ before(() => importFeed(writer, FIXTURE, OPTS));
 
 const at = (s: string) => Date.parse(s);
 const times = (from: string) => departures(db, "renfe:VAL", at(from), 50)!.departures.map((d) => `${d.time.slice(11, 16)} ${d.destination}`);
+
+test("la importación deja hecho el índice de estaciones", () => {
+  assert.equal((db.prepare("SELECT count(*) AS n FROM station_index i JOIN sources s ON s.version = i.version").get() as { n: number }).n, 1);
+});
 
 test("busca sin tildes y por palabras sueltas", () => {
   assert.deepEqual(searchStations(db, "Valencia Nord"), [{ id: "renfe:VAL", name: "València-Estació del Nord", operator: "Renfe Cercanías" }]);
@@ -360,6 +368,7 @@ test("panel de Adif: se lee por SignalR y manda sobre el horario solo si la hora
     class_stop: "origin", destinations: [{ code: "03216" }], commercial_id: [{ product: "IRYO" }], platform: "7" },
   { technical_number_out: "19806", departure_time: "2026-12-28T10:05:00+01:00", destinations: [{ code: "3216" }], commercial_id: [{ product: "C04CERMAD" }] }] });
   assert.equal(board["19806"].line, "C4");
+  assert.deepEqual(board["5071"].route, [{ name: "València J. Sorolla", code: "03216" }]);
   const extra = adifOnly([{ tripId: "renfe:4061L19806C1", time: "2026-12-28T10:05:00+01:00" }], board);
   assert.deepEqual(extra.map((d) => [d.tripId, d.line, d.destination, d.platform]), [["adif:5071", "IRYO", "València J. Sorolla", "7"]]);
   assert.deepEqual(adifOnly([{ tripId: "renfeld:0507112026-12-28", time: "2026-12-28T10:20:00+01:00" }], board).map((d) => d.tripId), ["adif:19806"]);
@@ -367,4 +376,41 @@ test("panel de Adif: se lee por SignalR y manda sobre el horario solo si la hora
   const at = "2026-12-28T10:05:00+01:00", rows = [{ tripId: "renfe:4061L19806C1", time: at }];
   assert.equal(withStation(rows, { "19806": { time: at, delay: 0, platform: "3" } })[0].ontime, undefined);
   assert.equal(withStation(rows, { "19806": { time: at, delay: 0, running: true } })[0].ontime, true);
+});
+
+test("avisos de Renfe: los vigentes de la estación primero y los de sus líneas después", () => {
+  const now = Date.parse("2026-12-29T10:00:00Z"), past = String(now / 1000 - 3600);
+  const alert = (text: string, informedEntity: object[], period: object = { start: past }) =>
+    ({ alert: { activePeriod: [period], informedEntity, descriptionText: { translation: [{ text, language: "es" }] } } });
+  const feed = { entity: [
+    alert("#MadC9 Autobús entre dos estaciones.", [{ routeId: "R9" }, { routeId: "R9b" }]),
+    alert("Ascensor fuera de servicio.", [{ stopId: "65000" }]),
+    alert("Ya pasó.", [{ stopId: "65000" }], { start: past, end: past }),
+    alert("Aún no.", [{ stopId: "65000" }], { start: String(now / 1000 + 3600) }),
+    alert("De otra estación.", [{ stopId: "12006" }, { routeId: "OTRA" }]),
+  ] };
+  assert.deepEqual(parseAlerts(feed, "65000", new Map([["R9", "C9"], ["R9b", "C9"]]), now),
+    [{ text: "Ascensor fuera de servicio.", lines: [] }, { text: "Autobús entre dos estaciones.", lines: ["C9"] }]);
+});
+
+test("avisos: sin fuente no se dice que no hay incidencias", async () => {
+  const down = liveAlerts(db, "https://avisos", (async () => new Response("", { status: 500 })) as typeof fetch);
+  assert.deepEqual(await down("renfe:VAL"), { alerts: [], ok: false });
+  const empty = liveAlerts(db, "https://avisos", (async () => Response.json({ header: { timestamp: String(Date.now() / 1000) } })) as typeof fetch);
+  assert.deepEqual(await empty("renfe:65000"), { alerts: [], ok: true });
+});
+
+test("estado: falla lo caducado o sin importar, y lo de dirección fija solo avisa", async () => {
+  const fine = await health(db, { sources: ["renfe"] }, NOW);
+  assert.deepEqual([fine.ok, fine.problems], [true, []]);
+  const later = await health(db, { sources: ["renfe", "fgc"] }, Date.parse("2028-01-01T00:00:00Z"));
+  assert.equal(later.ok, false);
+  assert.equal(later.problems.filter((p) => p.startsWith("renfe")).length, 2);
+  assert.ok(later.problems.includes("fgc: sin horarios"));
+  const fixed = await health(db, { sources: ["renfe"], fixed: ["renfe"] }, Date.parse("2028-01-01T00:00:00Z"));
+  assert.deepEqual([fixed.ok, fixed.warnings.length], [true, 2]);
+  assert.equal(nextImport(db, ["renfe"], 24, Date.parse("2028-01-01T00:00:00Z"), ["renfe"]), 24 * 3600000);
+  assert.equal(nextImport(db, ["fgc"], 24, NOW, ["fgc"]), 0);
+  assert.equal(nextImport(db, ["renfe"], 24, NOW + 3600000), 23 * 3600000);
+  assert.equal(nextImport(db, ["renfe", "fgc"], 24, NOW), 0);
 });
