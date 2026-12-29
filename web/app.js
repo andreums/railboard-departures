@@ -10,8 +10,9 @@ import { zoneOf } from "./zones.js";
 import { fetchArrivals, fetchDelays, liveOf, mergeArrivals, withDelays, withStation, adifOnly, byTime } from "./live.js";
 import { fetchStation } from "./adif.js";
 import { counter, fetchAlerts } from "./alerts.js";
+import { OPERATORS, operatorMark, sourceOf } from "./operators.js";
 import { LANGS, getLang, setLang, longDate, stamp as stampIn, t } from "./i18n.js";
-import { feedBadge, feedKind, feedState, modeIcon } from "./status.js";
+import { feedBadge, feedKind, feedState } from "./status.js";
 import { goingTo, nearest, recent, search, stationList, visited } from "./search.js";
 
 const app = document.getElementById("app");
@@ -121,16 +122,53 @@ async function paintPlatforms(container, stationId) {
 
 // ── Pantallas ────────────────────────────────────────────────────────
 /** Una estación en una lista: nombre, operador, sus líneas y, si se sabe, a qué distancia. */
-function stationRow(s, km) {
+function stationRow(s, km, { operator = false } = {}) {
   const lines = (s.lines ?? []).slice(0, 8);
   return h("li", { class: "row" }, link(`/panel/${encodeURIComponent(s.id)}`, { class: "station" },
     h("span", { class: "name" }, s.name),
-    h("span", { class: "dim by" }, icon(modeIcon(s.id)), h("span", {}, km === undefined ? s.operator : `${s.operator} · ${km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`}`),
+    h("span", { class: "dim by" }, operator ? operatorMark(sourceOf(s.id)) : null, km === undefined ? null : h("span", {}, km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`),
       feedKind(s.id) ? h("span", { class: "rt" }, icon("radio"), t("Tiempo real")) : null),
     lines.length ? h("span", { class: "lines" }, lines.map(([line, color]) => badge(line, color))) : null));
 }
 
 const heading = (text) => h("h2", { class: "section" }, text);
+
+/** Los operadores con estaciones cargadas, para entrar por el suyo. */
+function operatorGrid() {
+  const box = h("div");
+  stationList().then((stations) => {
+    const loaded = new Set(stations.map((s) => sourceOf(s.id)));
+    box.replaceChildren(heading(t("Operadores")), h("div", { class: "operators" },
+      Object.keys(OPERATORS).filter((source) => loaded.has(source)).map((source) => link(`/operador/${source}`, {}, operatorMark(source)))));
+  }).catch(() => {}); // sin índice queda el buscador
+  return box;
+}
+
+/** Las estaciones de un operador, filtrables. Algunos tienen miles: se pintan las primeras. */
+function operatorScreen(source) {
+  const n = render, SHOWN = 100;
+  const operator = OPERATORS[source];
+  if (!operator) return go("/?inicio=1", true);
+  const results = h("ul", { class: "plain" });
+  const status = h("p", { class: "dim", role: "status" });
+  const input = h("input", { type: "search", "aria-label": t("Buscar estación"), placeholder: t("Buscar estación"), autocomplete: "off", enterkeyhint: "search",
+    oninput: () => update(), onkeydown: (e) => { if (e.key === "Enter") results.querySelector("a")?.click(); } });
+  async function update() {
+    const q = input.value.trim();
+    try {
+      const own = (await stationList()).filter((s) => sourceOf(s.id) === source);
+      if (n !== render || q !== input.value.trim()) return;
+      const found = q ? search(own, q) : [...own].sort((a, b) => a.name.localeCompare(b.name, "es"));
+      status.textContent = !found.length ? t("Ninguna estación coincide.")
+        : found.length > SHOWN ? t("Se muestran {n} de {total}. Escribe para acotar.", { n: SHOWN, total: found.length }) : "";
+      results.replaceChildren(...found.slice(0, SHOWN).map((s) => stationRow(s)));
+    } catch {
+      status.textContent = t("No se han podido cargar las estaciones. Revisa la conexión.");
+    }
+  }
+  app.replaceChildren(h("div", { class: "head" }, h("h1", {}, operator.name), operatorMark(source)), h("div", { class: "find" }, input), status, results);
+  update();
+}
 
 /** «Acerca de»: qué es, de quién son los datos y qué sale del móvil. */
 function about() {
@@ -154,7 +192,7 @@ function about() {
 }
 
 /** Botón y resultados de «cerca de mí». La ubicación no sale del móvil. */
-function nearby() {
+function nearby(options) {
   const out = h("div");
   const button = h("button", { class: "wide", onclick: () => {
     if (!navigator.geolocation) return out.replaceChildren(h("p", { class: "notice" }, t("Este navegador no da la ubicación.")));
@@ -162,7 +200,7 @@ function nearby() {
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
       try {
         const found = nearest(await stationList(), { lat: coords.latitude, lon: coords.longitude });
-        out.replaceChildren(h("ul", { class: "plain" }, found.map((f) => stationRow(f.station, f.km))));
+        out.replaceChildren(h("ul", { class: "plain" }, found.map((f) => stationRow(f.station, f.km, options))));
       } catch { out.replaceChildren(h("p", { class: "notice" }, t("No se han podido cargar las estaciones."))); }
     }, () => out.replaceChildren(h("p", { class: "notice" }, t("No se ha podido saber dónde estás. Revisa el permiso de ubicación."))),
     { maximumAge: 60000, timeout: 10000 });
@@ -197,7 +235,7 @@ function finder(params) {
       const found = search(await stationList(), q);
       if (n !== render || q !== input.value.trim()) return;
       status.textContent = found.length ? "" : t("Ninguna estación coincide.");
-      results.replaceChildren(...found.map((s) => stationRow(s)));
+      results.replaceChildren(...found.map((s) => stationRow(s, undefined, { operator: true })));
     } catch (e) {
       status.textContent = e.message === "no_data" ? t("Todavía no hay horarios importados en el servidor.") : t("No se han podido cargar las estaciones. Revisa la conexión.");
     }
@@ -206,7 +244,7 @@ function finder(params) {
     value: params.get("q") ?? "", oninput: update,
     onkeydown: (e) => { if (e.key === "Enter") results.querySelector("a")?.click(); } });
   const last = recent();
-  before.append(...nearby(), ...(last.length ? [heading(t("Recientes")), h("ul", { class: "plain" }, last.map((s) => stationRow(s)))] : []));
+  before.append(...nearby({ operator: true }), operatorGrid(), ...(last.length ? [heading(t("Recientes")), h("ul", { class: "plain" }, last.map((s) => stationRow(s, undefined, { operator: true })))] : []));
   app.replaceChildren(h("div", { class: "find" }, input), status, results, before);
   input.focus();
   update();
@@ -551,7 +589,7 @@ function route() {
   leave = null;
   const url = new URL(location.href);
   const [, kind, raw] = url.pathname.split("/");
-  setBack(kind === "estacion" || kind === "buscar" || kind === "acerca" ? "/?inicio=1" : kind === "avisos" && raw ? `/panel/${raw}` : null);
+  setBack(kind === "estacion" || kind === "buscar" || kind === "acerca" ? "/?inicio=1" : kind === "operador" ? "/buscar" : kind === "avisos" && raw ? `/panel/${raw}` : null);
   paintTabs();
   scrollTo(0, 0);
   if (kind === "estacion" && raw) leave = station(decodeURIComponent(raw), url.searchParams);
@@ -559,6 +597,7 @@ function route() {
   else if (kind === "tren" && raw) leave = train(decodeURIComponent(raw), url.searchParams);
   else if (kind === "buscar") finder(url.searchParams);
   else if (kind === "acerca") about();
+  else if (kind === "operador" && raw) operatorScreen(decodeURIComponent(raw));
   else if (kind === "avisos" && raw) alertsScreen(decodeURIComponent(raw));
   else home();
 }

@@ -6,6 +6,8 @@ export const LANGS = { es: "Castellano", ca: "Català", va: "Valencià", gl: "Ga
 
 // [català, galego, euskara, aranés]
 const TABLE = {
+  "Operadores": ["Operadors", "Operadores", "Operadoreak", "Operadors"],
+  "Se muestran {n} de {total}. Escribe para acotar.": ["Es mostren {n} de {total}. Escriu per acotar.", "Móstranse {n} de {total}. Escribe para afinar.", "{total}-tik {n} erakusten dira. Idatzi zehazteko.", "Se mòstren {n} de {total}. Escriu entà acotar."],
   "Inicio": ["Inici", "Inicio", "Hasiera", "Inici"],
   "Buscar": ["Cerca", "Buscar", "Bilatu", "Cercar"],
   "Panel": ["Panell", "Panel", "Panela", "Panèu"],

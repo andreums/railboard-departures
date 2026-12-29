@@ -72,6 +72,7 @@ Tablas: `sources` (versión activa), `versions`, `stops`, `routes`, `trips`, `st
 | `status.js` | Qué tiempo real hay y cómo está |
 | `alerts.js` | Avisos de Renfe: pestaña con número y pantalla `/avisos/{estación}` |
 | `i18n.js` | Castellano, catalán, valenciano, gallego, euskera y aranés. La clave es el texto en castellano |
+| `operators.js` | Operadores y sus rótulos (propios, no los logotipos); el operador solo se enseña en el buscador y en `/operador/{fuente}` |
 | `splash.js` | Arranque: `splash.webp`, generado en `splash/` |
 | `search.js`, `cache.js`, `timeline.js`, `platforms.js`, `zones.js` | Búsqueda, copia sin conexión, posición en el recorrido, vías y husos |
 | `install.js`, `sw.js` | Instalación como app y carcasa sin conexión |

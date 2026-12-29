@@ -34,6 +34,9 @@ import { nextImport } from "../src/schedule.ts";
 
 import { DICTIONARIES, LANGS, longDate, setLang, t } from "../web/i18n.js";
 
+import { SOURCES } from "../src/config.ts";
+import { OPERATORS } from "../web/operators.js";
+
 const FIXTURE = fileURLToPath(new URL("./fixtures/gtfs", import.meta.url));
 const NOW = Date.parse("2026-12-28T10:00:00+01:00");
 const OPTS = { source: "renfe", operator: "Renfe Cercanías", now: NOW };
@@ -436,4 +439,8 @@ test("idiomas: todos tienen cada texto de la interfaz, con sus mismos huecos", (
   assert.equal(longDate("2026-12-29"), "asteartea, abenduak 29");
   setLang("es");
   assert.equal(longDate("2026-12-29"), "martes, 29 de diciembre");
+});
+
+test("cada operador tiene su rótulo", () => {
+  assert.deepEqual(SOURCES.map((s) => s.source).filter((s) => !(s in OPERATORS)), []);
 });
