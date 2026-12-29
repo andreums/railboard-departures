@@ -1,39 +1,24 @@
-/** Avisos de Renfe de una estación: una franja plegada que solo aparece si hay alguno. */
-import { icon } from "./icons.js";
+/** Avisos de Renfe de una estación y el número que se pone sobre su icono. */
+const TTL = 5 * 60000;
+const cache = new Map();
 
-const REFRESH = 5 * 60000;
+/** Los avisos de ahora; null si no se sabe, que no es lo mismo que no haber ninguno. */
+export function fetchAlerts(stationId, now = Date.now()) {
+  if (!/^renfe(ld)?:/.test(stationId)) return Promise.resolve(null);
+  const cached = cache.get(stationId);
+  if (cached && now - cached.at < TTL) return cached.value;
+  const value = fetch(`/api/stations/${encodeURIComponent(stationId)}/alerts`, { signal: AbortSignal.timeout(8000) })
+    .then(async (res) => { const body = await res.json(); return res.ok && body.ok ? body.alerts : null; })
+    .catch(() => null)
+    .then((alerts) => { if (!alerts) cache.delete(stationId); return alerts; });
+  cache.set(stationId, { at: now, value });
+  return value;
+}
 
-const el = (tag, cls, ...children) => {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  node.append(...children);
+/** El número sobre el icono de un botón o pestaña. */
+export function counter(count) {
+  const node = document.createElement("span");
+  node.className = "count";
+  node.textContent = count > 9 ? "9+" : String(count);
   return node;
-};
-
-/** Mantiene los avisos al día dentro de `slot`; devuelve la función que deja de hacerlo. */
-export function mountAlerts(slot, stationId) {
-  if (!/^renfe(ld)?:/.test(stationId)) return () => {};
-  let drawn = "", alive = true;
-  async function load() {
-    let alerts;
-    try {
-      const res = await fetch(`/api/stations/${encodeURIComponent(stationId)}/alerts`, { signal: AbortSignal.timeout(8000) });
-      const body = await res.json();
-      if (!res.ok || !body.ok) return; // sin respuesta se queda lo que hubiera
-      alerts = body.alerts;
-    } catch { return; }
-    const key = JSON.stringify(alerts);
-    if (!alive || key === drawn) return; // sin cambios no se repinta: seguiría desplegado
-    drawn = key;
-    if (!alerts.length) return slot.replaceChildren();
-    const open = slot.querySelector("details")?.open;
-    const box = el("details", "alerts",
-      el("summary", "", icon("alert"), el("span", "", alerts.length === 1 ? "1 aviso de Renfe" : `${alerts.length} avisos de Renfe`)),
-      el("ul", "", ...alerts.map((a) => el("li", "", ...(a.lines.length ? [el("strong", "", `${a.lines.join(", ")}: `)] : []), a.text))));
-    box.open = Boolean(open);
-    slot.replaceChildren(box);
-  }
-  load();
-  const timer = setInterval(() => { if (!document.hidden) load(); }, REFRESH);
-  return () => { alive = false; clearInterval(timer); };
 }

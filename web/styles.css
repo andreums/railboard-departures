@@ -104,7 +104,6 @@ button.train .stops.run { -webkit-mask-image:linear-gradient(90deg, transparent,
 .panel { position:fixed; inset:0; background:var(--navy); color:#fff; display:flex; flex-direction:column; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .panel .tools { order:2; display:flex; gap:var(--s2); align-items:center; justify-content:space-between; padding:var(--s2) var(--s3); font-size:var(--t-s); line-height:var(--l-s); background:#08152f; }
 .panel .tools .button, .panel .tools button { min-height:40px; flex:1 1 auto; min-width:0; padding-inline:var(--s1); gap:var(--s1); white-space:nowrap; }
-.panel .panel-main { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
 .panel .board { flex:1; min-height:0; display:flex; flex-direction:column; }
 .panel .board > svg { cursor:pointer; }
 .panel .board > .tft { flex:1; min-height:0; }
@@ -131,7 +130,7 @@ button.train .stops.run { -webkit-mask-image:linear-gradient(90deg, transparent,
 /* Móvil: listas de borde a borde y el resto alineado al margen de 16. */
 @media (max-width: 640px) {
   main { padding-inline:0; }
-  main :is(h1, p, .head, .when, .notice, .feed, .install, .find, .searchbox, .wide, .where-to, .chips, .section, .alerts), main > .button, main > input { margin-inline:var(--s3); }
+  main :is(h1, p, .head, .when, .notice, .feed, .install, .find, .searchbox, .wide, .where-to, .chips, .section, .notices), main > .button, main > input { margin-inline:var(--s3); }
   main :is(.head h1, .notice p) { margin-inline:0; }
   main :is(.searchbox, .wide, .where-to), main > input[type=search] { width:calc(100% - var(--s5)); }
   .find input { width:100%; }
@@ -165,7 +164,7 @@ body { padding-bottom:calc(env(safe-area-inset-bottom) + var(--tabs)); }
 /* Con el móvil girado, los botones del panel van en una columna y no tapan filas. */
 @media (orientation: landscape) and (max-height: 500px) {
   .panel { flex-direction:row; }
-  .panel .panel-main { order:1; }
+  .panel .board { order:1; min-width:0; }
   .panel .tools { order:2; flex-direction:column; justify-content:center; padding:var(--s1); }
   .panel .tools > * { flex:none !important; flex-direction:column; gap:var(--s1); min-width:64px; font-size:var(--t-xs); line-height:var(--l-xs); padding:var(--s2) var(--s1); }
   .tft-feed .feed, .solari-feed .feed { padding-block:var(--s1); font-size:var(--t-xs); }
@@ -224,10 +223,10 @@ button:active, .button:active, .searchbox:active { transform:scale(.98); }
 @keyframes pulse { to { opacity:.45; } }
 @media (prefers-reduced-motion: reduce) { .skeleton i { animation:none; } button:active, .button:active, .searchbox:active { transform:none; } }
 
-/* Avisos de la estación: plegados, para que no tapen las salidas. */
-.alerts { margin-block:var(--s2); border:1px solid color-mix(in srgb, var(--delay) 55%, transparent); border-radius:var(--radius); background:color-mix(in srgb, var(--delay) 12%, var(--bg)); font-size:var(--t-s); line-height:var(--l-s); }
-.alerts summary { display:flex; align-items:center; gap:var(--s2); min-height:var(--tap); padding:0 var(--s3); cursor:pointer; font-weight:700; }
-.alerts summary .icon { color:var(--delay); }
-.alerts ul { max-height:40vh; overflow:auto; margin:0; }
-.alerts li { padding:var(--s2) var(--s3); border-top:1px solid var(--line); }
-.panel-alerts .alerts { margin:0; border-width:0 0 1px; border-radius:0; }
+/* Avisos: el número sobre su icono, en las pestañas y en la barra del panel. */
+#tabs a, .panel .tools .button { position:relative; }
+.count { position:absolute; top:var(--s1); left:calc(50% + 4px); min-width:18px; height:18px; padding:0 var(--s1); border-radius:9px; background:var(--delay); color:var(--navy); font-size:var(--t-xs); line-height:18px; font-weight:700; text-align:center; }
+/* La barra del panel, como las pestañas: icono encima y texto debajo. */
+.panel .tools .button, .panel .tools button { flex-direction:column; gap:var(--s1); font-size:var(--t-xs); line-height:var(--l-xs); min-height:var(--tap); }
+.notices li { padding:var(--s3); border:1px solid var(--line); border-radius:var(--radius); margin-bottom:var(--s2); }
+.notices p { margin:var(--s1) 0 0; }

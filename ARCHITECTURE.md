@@ -70,7 +70,7 @@ Tablas: `sources` (versión activa), `versions`, `stops`, `routes`, `trips`, `st
 | `live.js` | Tiempo real sobre el horario |
 | `adif.js` | Panel de Adif: el navegador conecta directamente (el servidor recibe un 403) |
 | `status.js` | Qué tiempo real hay y cómo está |
-| `alerts.js` | Franja de avisos en la estación y el panel |
+| `alerts.js` | Avisos de Renfe: pestaña con número y pantalla `/avisos/{estación}` |
 | `search.js`, `cache.js`, `timeline.js`, `platforms.js`, `zones.js` | Búsqueda, copia sin conexión, posición en el recorrido, vías y husos |
 | `install.js`, `sw.js` | Instalación como app y carcasa sin conexión |
 

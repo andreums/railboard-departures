@@ -9,7 +9,7 @@ import { installButton } from "./install.js";
 import { zoneOf } from "./zones.js";
 import { fetchArrivals, fetchDelays, liveOf, mergeArrivals, withDelays, withStation, adifOnly, byTime } from "./live.js";
 import { fetchStation } from "./adif.js";
-import { mountAlerts } from "./alerts.js";
+import { counter, fetchAlerts } from "./alerts.js";
 import { feedBadge, feedKind, feedState, modeIcon } from "./status.js";
 import { goingTo, nearest, recent, search, stationList, visited } from "./search.js";
 
@@ -262,10 +262,8 @@ function station(id, params) {
     list.replaceChildren(shown.length ? departureRows(shown, here, id) : h("p", { class: "notice" }, "Ningún tren de los que quedan pasa por ahí."));
     paintPlatforms(list, id);
   }
-  const notices = h("div");
   app.replaceChildren(h("div", { class: "head" }, title, save),
-    h("div", { class: "when" }, day, hour, chosen ? link(location.pathname, { class: "button" }, icon("clock"), "Ahora") : null), notices, where, chips, body);
-  const unmountAlerts = mountAlerts(notices, id);
+    h("div", { class: "when" }, day, hour, chosen ? link(location.pathname, { class: "button" }, icon("clock"), "Ahora") : null), where, chips, body);
 
   /** `quiet` refresca sin vaciar la pantalla. */
   async function load(quiet) {
@@ -324,7 +322,7 @@ function station(id, params) {
     paintPlatforms(body, id);
     refreshRows(body);
   }, 30000);
-  return () => { clearInterval(timer); unmountAlerts(); };
+  return () => clearInterval(timer);
 }
 
 function train(id, params) {
@@ -436,6 +434,27 @@ function adifTrain(number, stationId, back, body) {
   return () => clearInterval(timer);
 }
 
+const alertsPath = (stationId) => `/avisos/${encodeURIComponent(stationId)}`;
+
+/** Los avisos de una estación: primero los suyos y después los de sus líneas. */
+function alertsScreen(id) {
+  const n = render;
+  const body = h("div", {}, loading());
+  app.replaceChildren(h("div", { class: "head" }, h("h1", {}, "Avisos")), body);
+  async function load() {
+    body.replaceChildren(loading());
+    const [alerts, stations] = await Promise.all([fetchAlerts(id), stationList().catch(() => [])]);
+    if (n !== render) return;
+    if (!alerts) return body.replaceChildren(failure("No se han podido consultar los avisos de Renfe.", load));
+    body.replaceChildren(
+      h("p", { class: "dim" }, `${stations.find((s) => s.id === id)?.name ?? "Esta estación"} · publicados por Renfe`),
+      alerts.length
+        ? h("ul", { class: "notices" }, alerts.map((a) => h("li", {}, h("strong", {}, a.lines.length ? a.lines.join(", ") : "En la estación"), h("p", {}, a.text))))
+        : h("p", { class: "notice" }, "Renfe no publica ahora ningún aviso para esta estación."));
+  }
+  load();
+}
+
 function panel(id) {
   const host = h("div", { class: "board" });
   const full = document.documentElement.requestFullscreen &&
@@ -450,12 +469,22 @@ function panel(id) {
     route();
   } }, icon("repeat"), STYLES[following]);
   other.setAttribute("aria-label", `Ver panel ${STYLES[following]}`);
-  const notices = h("div", { class: "panel-alerts" });
+  // Solo aparece si hay avisos.
+  const notices = link(alertsPath(id), { class: "button", hidden: true }, icon("alert"), "Avisos");
   app.replaceChildren(h("div", { class: "panel" },
     h("div", { class: "tools" }, link("/?inicio=1", { class: "button", "data-back": "" }, icon("arrow-left"), "Salir"),
-      link(`/estacion/${encodeURIComponent(id)}`, { class: "button" }, icon("clock"), "Horario"), other, full || null),
-    h("div", { class: "panel-main" }, notices, host)));
-  const unmountAlerts = mountAlerts(notices, id);
+      link(`/estacion/${encodeURIComponent(id)}`, { class: "button" }, icon("clock"), "Horario"), notices, other, full || null),
+    host));
+  async function count() {
+    const found = await fetchAlerts(id);
+    if (!found) return; // sin respuesta se queda como estaba
+    notices.querySelector(".count")?.remove();
+    notices.hidden = !found.length;
+    if (found.length) notices.append(counter(found.length));
+    notices.setAttribute("aria-label", `Avisos: ${found.length}`);
+  }
+  count();
+  const counting = setInterval(() => { if (!document.hidden) count(); }, 300000);
   const unmount = mountPanel(host, { id, load: dayTimetable, today: () => today(zoneOf(id)), stamp, style,
     // Los del tiempo real de Metrovalencia no tienen recorrido.
     pick: (d) => {
@@ -468,7 +497,7 @@ function panel(id) {
   remember(id);
   return () => {
     unmount();
-    unmountAlerts();
+    clearInterval(counting);
     document.body.classList.remove("on-panel");
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   };
@@ -493,12 +522,24 @@ function paintTabs() {
   try { last = localStorage.getItem(LAST); } catch { /* sin almacenamiento */ }
   const path = location.pathname;
   const tab = (href, name, text, active) => link(href, { "aria-current": active ? "page" : null }, icon(name), h("span", {}, text));
-  document.querySelector("#tabs").replaceChildren(...[
+  const tabs = document.querySelector("#tabs");
+  tabs.replaceChildren(...[
     tab("/?inicio=1", "house", "Inicio", path === "/"),
     tab("/buscar", "search", "Buscar", path === "/buscar"),
     last ? tab(`/panel/${encodeURIComponent(last)}`, "monitor", "Panel", path.startsWith("/panel/")) : null,
     tab("/acerca", "info", "Acerca de", path === "/acerca"),
   ].filter(Boolean));
+  const station = last;
+  if (!station) return;
+  fetchAlerts(station).then((alerts) => {
+    // Puede haberse repintado mientras llegaban.
+    if (!alerts?.length || tabs.querySelector(".alerts-tab") || localStorage.getItem(LAST) !== station) return;
+    const item = tab(alertsPath(station), "alert", "Avisos", location.pathname.startsWith("/avisos/"));
+    item.classList.add("alerts-tab");
+    item.append(counter(alerts.length));
+    item.setAttribute("aria-label", `Avisos: ${alerts.length}`);
+    tabs.lastElementChild.before(item);
+  });
 }
 
 function route() {
@@ -507,7 +548,7 @@ function route() {
   leave = null;
   const url = new URL(location.href);
   const [, kind, raw] = url.pathname.split("/");
-  setBack(kind === "estacion" || kind === "buscar" || kind === "acerca" ? "/?inicio=1" : null);
+  setBack(kind === "estacion" || kind === "buscar" || kind === "acerca" ? "/?inicio=1" : kind === "avisos" && raw ? `/panel/${raw}` : null);
   paintTabs();
   scrollTo(0, 0);
   if (kind === "estacion" && raw) leave = station(decodeURIComponent(raw), url.searchParams);
@@ -515,6 +556,7 @@ function route() {
   else if (kind === "tren" && raw) leave = train(decodeURIComponent(raw), url.searchParams);
   else if (kind === "buscar") finder(url.searchParams);
   else if (kind === "acerca") about();
+  else if (kind === "avisos" && raw) alertsScreen(decodeURIComponent(raw));
   else home();
 }
 
