@@ -219,3 +219,4 @@ li.row > div { display:grid; grid-template-columns:5.1rem minmax(0,1fr) auto; gr
 .install { margin-block:10px; }
 .install .notice .icon { display:inline-block; vertical-align:-.25em; }
 @media (max-width:640px) { main .install { margin-inline:12px; } .install :is(.wide, .notice) { width:100%; margin-inline:0; } }
+footer .about { margin:0 0 6px; }

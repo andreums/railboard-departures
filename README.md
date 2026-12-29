@@ -2,6 +2,8 @@
 
 Horarios de tren, metro y tranvía en el móvil, con tiempo real donde lo hay. Publicado en https://horarios.andresmartinezsoto.eu.
 
+> **Proyecto educativo y no oficial.** No tiene relación con Renfe, Adif ni ningún otro operador, y no es una fuente válida para decidir un viaje: confirma siempre en sus canales. Las marcas y los datos son de sus propietarios.
+
 - Buscador local, estaciones cercanas y favoritas.
 - Panel a pantalla completa estilo monitor actual (TFT) o de paletas (Solari).
 - Recorrido de cada tren como línea de tiempo.
@@ -17,6 +19,22 @@ Horarios de tren, metro y tranvía en el móvil, con tiempo real donde lo hay. P
 | Metrovalencia | `metrovalencia` | Próximos trenes |
 | FGC, TRAM d'Alacant, Euskotren, Metro Bilbao | `fgc`, `tramalacant`, `euskotren`, `metrobilbao` | — |
 | Metro Ligero de Madrid, Metro de Lisboa, SNCF | `metroligero`, `metrolisboa`, `sncf` | — |
+
+## Fuentes de datos
+
+| Dato | Fuente | Condiciones |
+|---|---|---|
+| Renfe: horarios, retrasos y posiciones | [Renfe Data](https://data.renfe.com) | CC BY 4.0 |
+| Vías y retrasos en la estación | Paneles de [Adif](https://www.adif.es) | Canal interno; reutilización sin confirmar |
+| Metrovalencia y TRAM d'Alacant: horarios | [Open Data de FGV](https://www.fgv.es/transparencia/) | Citar fecha de actualización |
+| Metrovalencia: próximos trenes | [metrovalencia.es](https://www.metrovalencia.es) | Consulta interna, sin condiciones publicadas |
+| FGC | [Dades obertes FGC](https://dadesobertes.fgc.cat) | CC BY 4.0 |
+| Euskotren y Metro Bilbao | Moveuskadi, [Open Data Euskadi](https://opendata.euskadi.eus) | CC BY 4.0 |
+| Metro Ligero de Madrid | [CRTM](https://www.crtm.es/licencia-de-uso) · Powered by CRTM | Licencia CRTM |
+| Metro de Lisboa | [dados.gov.pt](https://dados.gov.pt) | CC BY 4.0 |
+| SNCF | [transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/horaires-sncf) | ODbL |
+
+El detalle está en [docs/fuentes.md](docs/fuentes.md).
 
 ## Puesta en marcha
 
