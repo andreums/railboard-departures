@@ -61,14 +61,16 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
     else notice = still ? "HORARIO PROGRAMADO" : `${station} - HORARIO PROGRAMADO / SCHEDULED TIMETABLE`;
     const known = list.map((d) => ({ ...d, platform: platformOf(platforms, d) ?? d.platform }));
     // Los paneles de letras y LED enseñan la hora prevista; el TFT, además, cuánto se retrasa.
-    last = boardFrame(known.map((d) => (d.cancelled ? { ...d, destination: `SUPRIMIDO ${d.destination}` } : d.expected ? { ...d, time: d.expected } : d)), notice);
+    const ordered = [...known].sort((a, b) => Date.parse(a.expected ?? a.time) - Date.parse(b.expected ?? b.time));
+    const shown = ordered.map((d) => (d.cancelled ? { ...d, destination: `SUPRIMIDO ${d.destination}` } : d.expected ? { ...d, time: d.expected } : d));
+    last = boardFrame(shown, notice);
     // El monitor solo avisa de lo anómalo; lo de siempre va en la cabecera.
     const warning = failed ? "Sin conexión" : !days.length ? "Cargando…"
       : !list.length ? (days[0].status === "out_of_coverage" ? "Sin horario publicado" : "No quedan salidas")
       : savedAt ? `Sin conexión: datos guardados del ${stamp(savedAt)}` : "";
-    data = { list: style === "tft" ? known : known.map((d) => (d.cancelled ? { ...d, destination: `SUPRIMIDO ${d.destination}` } : d.expected ? { ...d, time: d.expected } : d)), station, warning, live: !savedAt && Object.keys(delays).length > 0, direct: direct.length > 0 };
+    data = { list: style === "tft" ? known : shown, station, warning, live: !savedAt && Object.keys(delays).length > 0, direct: direct.length > 0 };
     board.setFrame(last, data);
-    onBoard = list.slice(0, 7);
+    onBoard = ordered.slice(0, 7);
   }
 
   async function refresh() {
