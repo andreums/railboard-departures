@@ -3,12 +3,12 @@ import { fromInstant } from "./cache.js";
 import { fetchPlatforms, platformOf } from "./platforms.js";
 import { mountTft } from "./tft.js";
 import { zoneOf } from "./zones.js";
-import { fetchArrivals, fetchDelays, mergeArrivals, withDelays, withStation } from "./live.js";
+import { fetchArrivals, fetchDelays, mergeArrivals, withDelays, withStation, adifOnly, byTime } from "./live.js";
 import { fetchStation } from "./adif.js";
 import { mountSolari } from "./solari/board.js";
 import { feedBadge, feedKind, feedState } from "./status.js";
 
-export function mountPanel(host, { id, load, today, addDay, stamp, pick, style = "tft" }) {
+export function mountPanel(host, { id, load, today, addDay, stamp, pick, seen, style = "tft" }) {
   // El Solari no tiene cabecera: el estado del tiempo real va en una franja encima.
   const solari = style === "solari", strip = document.createElement("div"), area = document.createElement("div");
   if (solari) { area.className = "solari-area"; strip.className = "solari-feed"; host.replaceChildren(strip, area); }
@@ -19,8 +19,10 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
   function paint() {
     const list = [], now = Date.now() - 30000;
     for (const data of days) list.push(...fromInstant({ ...data, departures: withStation(withDelays(data.departures, savedAt ? {} : delays ?? {}), savedAt ? null : adif) }, now).departures);
+    if (!savedAt) list.push(...fromInstant({ departures: adifOnly(days.flatMap((d) => d.departures), adif) }, now).departures);
     const direct = savedAt ? [] : (arrivals ?? []).filter((a) => Date.parse(a.time) >= now);
-    list.splice(0, list.length, ...mergeArrivals(list, direct));
+    // Por hora: los que vienen solo de Adif se han añadido al final, y el monitor pinta las primeras filas.
+    list.splice(0, list.length, ...mergeArrivals(list, direct).slice().sort(byTime));
     const known = list.map((d) => ({ ...d, platform: d.confirmed ? d.platform : platformOf(platforms, d) ?? d.platform }));
     // El Solari enseña la hora prevista; el TFT mantiene la programada y dice cuánto se retrasa.
     const ordered = [...known].sort((a, b) => Date.parse(a.expected ?? a.time) - Date.parse(b.expected ?? b.time));
@@ -44,6 +46,7 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
       if (!alive) return;
       days = [first.data, ...(next ? [next.data] : [])];
       station = first.data.station.name;
+      seen?.(first.data.station);
       savedAt = first.savedAt;
       failed = "";
     } catch (e) {
@@ -59,12 +62,13 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
 
   async function refreshPlatforms() {
     asked = Date.now();
-    const [next, late, soon, station_] = await Promise.all([fetchPlatforms(id), kind === "delays" ? fetchDelays(id) : null, fetchArrivals(id), fetchStation(id)]);
+    // Adif va por su cuenta: en las estaciones sin panel tarda 8 s en darse por vencido.
+    fetchStation(id).then((found) => { if (alive) { adif = found; paint(); } });
+    const [next, late, soon] = await Promise.all([fetchPlatforms(id), kind === "delays" ? fetchDelays(id) : null, fetchArrivals(id)]);
     if (!alive) return;
     platforms = next;
     delays = late;
     arrivals = soon;
-    adif = station_;
     checked = new Date().toLocaleTimeString("es-ES", { timeZone: zoneOf(id), hour: "2-digit", minute: "2-digit" });
     paint();
   }

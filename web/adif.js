@@ -10,17 +10,33 @@ const TIMEOUT = 8000;
 const RS = "\x1e";
 const cache = new Map();
 
+/** Productos de Adif que no son líneas, con los colores de la app (src/line-colors.ts). */
+const PRODUCTS = { AVE: ["AVE", "#6E1F7A"], EUROMED: ["AVE Euromed", "#6E1F7A"], AVLO: ["AVLO", "#B0006D"], AVANT: ["AVANT", "#D9730D"],
+  ICITY: ["Intercity", "#2F5D8C"], REG: ["Regional", "#830065"], OUIGO: ["OUIGO", "#E2007A"], IRYO: ["IRYO", "#C4122F"], ALVIA: ["Alvia", "#6E1F7A"] };
+
+/** «C04CERMAD» → C4, «C4BCERMAD» → C4b; los de larga distancia, por su nombre. */
+function lineOf(product = "") {
+  const m = /^([CRT])(\d[\dA-Z])(?:CER|ROD|CIV)/.exec(product);
+  if (m) return [`${m[1]}${m[2].replace(/^0/, "").toLowerCase()}`];
+  return PRODUCTS[product] ?? [product || "Tren"];
+}
+
 /** Las salidas del panel, por número de tren sin ceros a la izquierda. */
 export function parseAdif(message) {
   const out = {};
+  const name = (stop) => message.stations?.[String(stop?.code ?? "").replace(/^0+/, "")]?.name?.[0];
   for (const t of message.trains ?? []) {
     const number = t.technical_number_out?.replace(/^0+/, "");
     if (!number || !t.departure_time) continue;
+    // Con destino y sin acabar aquí, el tren se puede enseñar aunque no esté en nuestro horario.
+    const to = t.class_stop === "destination" ? undefined : name(t.destinations?.[0]);
+    const [line, color] = lineOf(t.commercial_id?.[0]?.product);
     out[number] = { time: t.departure_time, delay: Math.round(Number(t.delay_out) || 0) * 60,
       ...(/^[0-9A-Z]{1,4}$/.test(t.platform ?? "") ? { platform: t.platform } : {}),
       // «scheduled»: aún no circula, así que un retraso cero no quiere decir que vaya en hora.
       ...(t.status === "running" ? { running: true } : {}),
-      ...(/cancel|suppress/i.test(t.status ?? "") ? { cancelled: true } : {}) };
+      ...(/cancel|suppress/i.test(t.status ?? "") ? { cancelled: true } : {}),
+      ...(to ? { to, line, ...(color ? { color } : {}), stops: (t.journey_stops_destination ?? []).map(name).filter((s) => s && s !== to) } : {}) };
   }
   return out;
 }

@@ -21,8 +21,8 @@ import { stationIndex } from "../src/queries.ts";
 import { liveArrivals, parseArrivals } from "../src/arrivals.ts";
 import { mergeArrivals } from "../web/live.js";
 import { liveDelays, parseDelays } from "../src/delays.ts";
-import { fetchStation } from "../web/adif.js";
-import { withStation } from "../web/live.js";
+import { fetchStation, parseAdif } from "../web/adif.js";
+import { adifOnly, withStation } from "../web/live.js";
 import { feedKind, feedState } from "../web/status.js";
 import { withDelays } from "../web/live.js";
 import { platformOf } from "../web/platforms.js";
@@ -355,6 +355,14 @@ test("panel de Adif: se lee por SignalR y manda sobre el horario solo si la hora
   const [late, other] = withStation([{ tripId: "renfe:4061L19806C1", time: "2026-12-28T10:05:00+01:00", platform: "2" },
     { tripId: "renfe:4061L20001C1", time: "2026-12-29T10:10:00+01:00" }], got);
   assert.deepEqual([late.platform, late.late, late.confirmed, other.ontime], ["9", 4, true, undefined]);
+  // Lo que no está en el horario se enseña con su producto y destino.
+  const board = parseAdif({ stations: { "3216": { name: ["València J. Sorolla"] } }, trains: [{ technical_number_out: "05071", departure_time: "2026-12-28T10:20:00+01:00",
+    class_stop: "origin", destinations: [{ code: "03216" }], commercial_id: [{ product: "IRYO" }], platform: "7" },
+  { technical_number_out: "19806", departure_time: "2026-12-28T10:05:00+01:00", destinations: [{ code: "3216" }], commercial_id: [{ product: "C04CERMAD" }] }] });
+  assert.equal(board["19806"].line, "C4");
+  const extra = adifOnly([{ tripId: "renfe:4061L19806C1", time: "2026-12-28T10:05:00+01:00" }], board);
+  assert.deepEqual(extra.map((d) => [d.tripId, d.line, d.destination, d.platform]), [["adif:5071", "IRYO", "València J. Sorolla", "7"]]);
+  assert.deepEqual(adifOnly([{ tripId: "renfeld:0507112026-12-28", time: "2026-12-28T10:20:00+01:00" }], board).map((d) => d.tripId), ["adif:19806"]);
   // Un tren que aún no circula y sin retraso no se anuncia como «en hora».
   const at = "2026-12-28T10:05:00+01:00", rows = [{ tripId: "renfe:4061L19806C1", time: at }];
   assert.equal(withStation(rows, { "19806": { time: at, delay: 0, platform: "3" } })[0].ontime, undefined);

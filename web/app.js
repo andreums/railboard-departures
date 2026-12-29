@@ -7,7 +7,7 @@ import { refreshRows, rowContent } from "./rows.js";
 import { icon } from "./icons.js";
 import { installButton } from "./install.js";
 import { zoneOf } from "./zones.js";
-import { fetchArrivals, fetchDelays, liveOf, mergeArrivals, withDelays, withStation } from "./live.js";
+import { fetchArrivals, fetchDelays, liveOf, mergeArrivals, withDelays, withStation, adifOnly, byTime } from "./live.js";
 import { fetchStation } from "./adif.js";
 import { feedBadge, feedKind, feedState, modeIcon } from "./status.js";
 import { goingTo, nearest, recent, search, stationList, visited } from "./search.js";
@@ -94,7 +94,7 @@ const gone = (id) => h("div", { class: "notice" },
 const trainPath = (d, context) => `/tren/${encodeURIComponent(d.tripId)}?${new URLSearchParams({ fecha: d.serviceDate, parada: d.stopSequence, volver: context })}`;
 
 function departureRows(list, context) {
-  const ul = h("ul", {}, list.map((d) => h("li", { class: "row train" }, d.live ? h("div", {}, rowContent(d)) : link(trainPath(d, context), {}, rowContent(d)))));
+  const ul = h("ul", {}, list.map((d) => h("li", { class: "row train" }, d.live || d.external ? h("div", {}, rowContent(d)) : link(trainPath(d, context), {}, rowContent(d)))));
   requestAnimationFrame(() => refreshRows(ul));
   return ul;
 }
@@ -118,7 +118,7 @@ async function paintPlatforms(container, stationId) {
 /** Una estación en una lista: nombre, operador, sus líneas y, si se sabe, a qué distancia. */
 function stationRow(s, km) {
   const lines = (s.lines ?? []).slice(0, 8);
-  return h("li", { class: "row" }, link(`/estacion/${encodeURIComponent(s.id)}`, { class: "station" },
+  return h("li", { class: "row" }, link(`/panel/${encodeURIComponent(s.id)}`, { class: "station" },
     h("span", { class: "name" }, s.name),
     h("span", { class: "dim by" }, icon(modeIcon(s.id)), h("span", {}, km === undefined ? s.operator : `${s.operator} · ${km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`}`),
       feedKind(s.id) ? h("span", { class: "rt" }, icon("radio"), "Tiempo real") : null),
@@ -146,7 +146,7 @@ function nearby() {
 
 function home() {
   const favs = favorites(), last = recent().filter((r) => !favs.some((f) => f.id === r.id));
-  if (location.pathname === "/" && !location.search && favs.length === 1) return go(`/estacion/${encodeURIComponent(favs[0].id)}`, true);
+  if (location.pathname === "/" && !location.search && favs.length === 1) return go(`/panel/${encodeURIComponent(favs[0].id)}`, true);
   app.replaceChildren(
     link("/buscar", { class: "searchbox" }, icon("search"), "¿Desde qué estación sales?"),
     ...nearby(),
@@ -186,17 +186,20 @@ function finder(params) {
   update();
 }
 
+/** No se retrasa la pantalla por Adif: si tarda, entra en el siguiente refresco (queda en caché). */
+const promptly = (found) => Promise.race([found, new Promise((done) => setTimeout(done, 1500, null))]);
+
 function favoriteBlock(fav) {
   const body = h("div", {}, loading());
-  const href = `/estacion/${encodeURIComponent(fav.id)}`;
+  const href = `/panel/${encodeURIComponent(fav.id)}`;
   async function load() {
     body.replaceChildren(loading());
     try {
       const date = today(zoneOf(fav.id));
       const { data, savedAt } = await dayTimetable(fav.id, date);
       const kind = feedKind(fav.id);
-      const [delays, adif] = kind === "delays" && !savedAt ? await Promise.all([fetchDelays(fav.id), fetchStation(fav.id)]) : [null, null];
-      const found = fromInstant({ ...data, departures: withStation(withDelays(data.departures, delays ?? {}), adif) }, Date.now());
+      const [delays, adif] = kind === "delays" && !savedAt ? await Promise.all([fetchDelays(fav.id), promptly(fetchStation(fav.id))]) : [null, null];
+      const found = fromInstant({ ...data, departures: [...withStation(withDelays(data.departures, delays ?? {}), adif), ...adifOnly(data.departures, adif)].sort(byTime) }, Date.now());
       const arrivals = kind === "arrivals" && !savedAt ? await fetchArrivals(fav.id) : null;
       const departures = mergeArrivals(found.departures, arrivals);
       const state = feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt), adif });
@@ -208,7 +211,7 @@ function favoriteBlock(fav) {
     }
   }
   load();
-  return h("section", { class: "block" }, h("div", { class: "head" }, h("h2", {}, fav.name), link(href, { class: "button" }, "Ver horario")), body);
+  return h("section", { class: "block" }, h("div", { class: "head" }, h("h2", {}, fav.name), link(href, { class: "button" }, "Abrir panel")), body);
 }
 
 function station(id, params) {
@@ -257,9 +260,9 @@ function station(id, params) {
       save.onclick = () => { setFavorite(data.station, !isFavorite(id)); paint(); };
       paint();
       const kind = feedKind(id);
-      const [delays, adif] = kind === "delays" && !savedAt ? await Promise.all([fetchDelays(id), chosen ? null : fetchStation(id)]) : [null, null];
+      const [delays, adif] = kind === "delays" && !savedAt ? await Promise.all([fetchDelays(id), chosen ? null : promptly(fetchStation(id))]) : [null, null];
       if (n !== render) return;
-      const found = fromInstant({ ...data, departures: withStation(withDelays(data.departures, delays ?? {}), adif) }, chosen ? instant(date, time, zoneOf(id)) : Date.now());
+      const found = fromInstant({ ...data, departures: [...withStation(withDelays(data.departures, delays ?? {}), adif), ...adifOnly(data.departures, adif)].sort(byTime) }, chosen ? instant(date, time, zoneOf(id)) : Date.now());
       const arrivals = kind === "arrivals" && !chosen && !savedAt ? await fetchArrivals(id) : null;
       if (n !== render) return;
       departures = mergeArrivals(found.departures, arrivals);
@@ -346,7 +349,7 @@ function train(id, params) {
         h("p", { class: "dim" }, `${t.operator} · servicio del ${longDate(t.serviceDate)}`),
         h("p", { class: "where", role: "status" }),
         h("ol", { class: "timeline", style: `--route:${t.color}` }, t.stops.map((s) => h("li", { class: `stop${s.sequence === selected ? " selected" : ""}`, "aria-current": s.sequence === selected ? "true" : null },
-          link(`/estacion/${encodeURIComponent(s.stationId)}`, {},
+          link(`/panel/${encodeURIComponent(s.stationId)}`, {},
             h("span", { class: "time" }, s.departure || s.arrival ? clock(s.departure ?? s.arrival) : "—"),
             h("span", { class: "rail", "aria-hidden": "true" }, icon("train-front")),
             h("span", {}, s.name),
@@ -385,12 +388,16 @@ function panel(id) {
   } }, icon("repeat"), STYLES[following]);
   other.setAttribute("aria-label", `Ver panel ${STYLES[following]}`);
   app.replaceChildren(h("div", { class: "panel" },
-    h("div", { class: "tools" }, link(`/estacion/${encodeURIComponent(id)}`, { class: "button" }, icon("arrow-left"), "Salir"), other, full || null),
+    h("div", { class: "tools" }, link("/?inicio=1", { class: "button", "data-back": "" }, icon("arrow-left"), "Salir"),
+      link(`/estacion/${encodeURIComponent(id)}`, { class: "button" }, icon("clock"), "Horario"), other, full || null),
     host));
   const unmount = mountPanel(host, { id, load: dayTimetable, today: () => today(zoneOf(id)), stamp, style,
-    pick: (d) => go(trainPath(d, `/panel/${encodeURIComponent(id)}`)),
+    // Los que vienen solo de Adif o del tiempo real no tienen recorrido.
+    pick: (d) => d.external || d.live || go(trainPath(d, `/panel/${encodeURIComponent(id)}`)),
+    seen: (s) => visited({ ...s, id }),
     addDay: (d) => new Date(Date.parse(`${d}T12:00:00Z`) + 86400000).toISOString().slice(0, 10) });
   document.body.classList.add("on-panel");
+  remember(id);
   return () => {
     unmount();
     document.body.classList.remove("on-panel");

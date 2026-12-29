@@ -75,7 +75,8 @@ Tablas: `sources` (versión activa), `versions`, `stops`, `routes`, `trips`, `st
 
 1. `withDelays`: retrasos de GTFS-RT (`+N min`, «en hora», «Suprimido»).
 2. `withStation`: lo que dice Adif en esa estación **manda** (vía, retraso, supresión). Se cruza por número de tren y solo si la hora programada difiere menos de 30 minutos.
-3. `mergeArrivals`: en Metrovalencia, los próximos trenes sustituyen a los programados de su línea y destino.
+3. `adifOnly`: los trenes del panel que no están en el horario de la estación (AVE, Iryo, Ouigo, Regionales…) se añaden con su destino, paradas y vía. No tienen recorrido que abrir.
+4. `mergeArrivals`: en Metrovalencia, los próximos trenes sustituyen a los programados de su línea y destino.
 
 ### Sin conexión
 

@@ -82,3 +82,19 @@ export function withStation(departures, trains) {
     return train.cancelled ? { ...base, cancelled: true } : late >= 2 ? { ...base, late, expected: shift(d.time, train.delay) } : { ...base, ontime: true };
   });
 }
+
+/** Los trenes del panel de Adif que no están en el horario: otros tipos y otros operadores. */
+export function adifOnly(departures, trains) {
+  if (!trains) return [];
+  const known = new Set(departures.map((d) => trainNumber(d.tripId).replace(/^0+/, "")));
+  const colors = new Map(departures.map((d) => [d.line, d.color]));
+  return Object.entries(trains).filter(([number, t]) => t.to && !known.has(number)).map(([number, t]) => {
+    const late = Math.round(t.delay / 60);
+    return { tripId: `adif:${number}`, external: true, time: t.time, destination: t.to, stops: t.stops, line: t.line, color: colors.get(t.line) ?? t.color,
+      ...(t.platform ? { platform: t.platform, confirmed: true } : {}),
+      ...(t.cancelled ? { cancelled: true } : late >= 2 ? { late, expected: shift(t.time, t.delay) } : t.running ? { ontime: true } : {}) };
+  });
+}
+
+/** Ordena por la hora programada. */
+export const byTime = (a, b) => Date.parse(a.time) - Date.parse(b.time);
