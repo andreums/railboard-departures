@@ -1,15 +1,18 @@
 /** Aplica al horario los retrasos en tiempo real. */
-export async function fetchDelays() {
+/** Los retrasos del operador de esta estación o viaje; null si su fuente no responde. */
+export async function fetchDelays(id) {
   try {
     const res = await fetch("/api/delays", { signal: AbortSignal.timeout(8000) });
-    return res.ok ? (await res.json()).trips : {};
-  } catch { return {}; }
+    if (!res.ok) return null;
+    const { trips, live } = await res.json();
+    return live.includes(id.split(":")[0]) ? trips : null;
+  } catch { return null; }
 }
 
 /** El código de un tren de Cercanías se repite cada día: su retraso solo vale cerca de su hora. */
 const NEAR = 3 * 3600000;
 export function liveOf(delays, departure, now = Date.now()) {
-  const live = delays[departure.tripId];
+  const live = delays?.[departure.tripId];
   if (!live) return null;
   const dated = departure.tripId.startsWith("renfeld:"); // el código ya lleva la fecha
   return dated || Math.abs(Date.parse(departure.time) - now) <= NEAR ? live : null;
@@ -27,16 +30,18 @@ export function withDelays(departures, delays, now = Date.now()) {
   return departures.map((d) => {
     const live = liveOf(delays, d, now);
     const late = Math.round((live?.delay ?? 0) / 60);
-    return live?.cancelled ? { ...d, cancelled: true } : late >= 2 ? { ...d, late, expected: shift(d.time, live.delay) } : d;
+    return live?.cancelled ? { ...d, cancelled: true } : late >= 2 ? { ...d, late, expected: shift(d.time, live.delay) } : live ? { ...d, ontime: true } : d;
   });
 }
 
 export async function fetchArrivals(stationId) {
-  if (!stationId.startsWith("metrovalencia:")) return [];
+  if (!stationId.startsWith("metrovalencia:")) return null;
   try {
     const res = await fetch(`/api/stations/${encodeURIComponent(stationId)}/arrivals`, { signal: AbortSignal.timeout(8000) });
-    return res.ok ? (await res.json()).arrivals : [];
-  } catch { return []; }
+    if (!res.ok) return null;
+    const { arrivals, ok } = await res.json();
+    return ok ? arrivals : null;
+  } catch { return null; }
 }
 
 const same = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -48,7 +53,7 @@ const TOLERANCE = 4 * 60000;
  * de cada uno se toman el color y las paradas del horario.
  */
 export function mergeArrivals(scheduled, arrivals) {
-  if (!arrivals.length) return scheduled;
+  if (!arrivals?.length) return scheduled;
   const until = new Map();
   const live = arrivals.map((a, i) => {
     const like = scheduled.find((d) => pair(d) === pair(a));

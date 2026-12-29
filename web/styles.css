@@ -198,3 +198,24 @@ footer p { margin:6px 0; }
 .slot.on .delay { color:var(--soon); }
 li.row > div { display:grid; grid-template-columns:5.1rem minmax(0,1fr) auto; grid-template-areas:"eta main via"; gap:0 10px; align-items:start; padding:9px 10px; min-height:66px; }
 @media (min-width:720px) { li.row > div { grid-template-columns:6rem minmax(0,1fr) 4rem 3.2rem; grid-template-areas:"eta main num via"; } }
+
+/* Estado del tiempo real: verde si llega, ámbar si falla, apagado si el operador no lo da. */
+.feed { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; margin-block:8px; padding:7px 10px; border:1px solid var(--line); border-radius:10px; font-size:.88rem; color:var(--dim); }
+.feed strong { color:var(--ink); font-weight:700; }
+.feed.on { border-color:color-mix(in srgb, var(--soon) 55%, transparent); background:color-mix(in srgb, var(--soon) 12%, var(--bg)); }
+.feed.on .icon { color:var(--soon); }
+.feed.off { border-color:color-mix(in srgb, var(--delay) 55%, transparent); background:color-mix(in srgb, var(--delay) 12%, var(--bg)); }
+.feed.off .icon { color:var(--delay); }
+.tft-feed .feed, .solari-feed .feed { margin:0; border-width:0 0 1px; border-radius:0; padding:6px 10px; }
+.panel .board { display:flex; flex-direction:column; }
+.panel .board > .tft { flex:1; min-height:0; }
+.solari-area { flex:1; min-height:0; }
+.solari-area > svg { cursor:pointer; }
+@media (orientation: landscape) and (max-height: 500px) { .tft-feed .feed, .solari-feed .feed { padding-block:2px; font-size:.75rem; } }
+.by { display:flex; flex-wrap:wrap; align-items:center; gap:2px 6px; }
+.rt { display:inline-flex; align-items:center; gap:4px; color:var(--soon); font-weight:700; }
+@media (max-width:640px) { main .feed { margin-inline:12px; } }
+
+.install { margin-block:10px; }
+.install .notice .icon { display:inline-block; vertical-align:-.25em; }
+@media (max-width:640px) { main .install { margin-inline:12px; } .install :is(.wide, .notice) { width:100%; margin-inline:0; } }

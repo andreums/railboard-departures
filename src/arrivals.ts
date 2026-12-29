@@ -4,7 +4,8 @@ import { toIso } from "./time.ts";
 const TTL = 30000;
 
 export interface Arrival { line: string; destination: string; time: string }
-export type Arrivals = (stationId: string) => Promise<Arrival[]>;
+/** null: no hay tiempo real ahora, que no es lo mismo que no haber trenes. */
+export type Arrivals = (stationId: string) => Promise<Arrival[] | null>;
 
 const entity = (s: string) => s.replace(/&#0?39;|&#8217;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").trim();
 
@@ -25,10 +26,11 @@ export function parseArrivals(html: string, now: number): Arrival[] {
  * `known` evita que se pidan a FGV identificadores inventados. Si algo falla, no hay tiempo real.
  */
 export function liveArrivals(url: string, known: (stationId: string) => boolean, fetcher: typeof fetch = fetch, clock = Date.now): Arrivals {
-  const cache = new Map<string, { at: number; value: Promise<Arrival[]> }>();
+  const cache = new Map<string, { at: number; value: Promise<Arrival[] | null> }>();
   return (stationId) => {
     const id = /^metrovalencia:(\d{1,4})$/.exec(stationId)?.[1];
-    if (!url || !id || !known(stationId)) return Promise.resolve([]);
+    if (!url) return Promise.resolve(null);
+    if (!id || !known(stationId)) return Promise.resolve([]);
     const cached = cache.get(id);
     if (cached && clock() - cached.at <= TTL) return cached.value;
     const value = (async () => {
@@ -39,7 +41,7 @@ export function liveArrivals(url: string, known: (stationId: string) => boolean,
         return parseArrivals(((await res.json()) as { html?: string }).html ?? "", clock());
       } catch (e) {
         console.error(`Tiempo real de Metrovalencia no disponible: ${(e as Error).message}`);
-        return [];
+        return null;
       }
     })();
     cache.set(id, { at: clock(), value });

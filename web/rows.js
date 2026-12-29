@@ -23,8 +23,8 @@ export function rowContent(d) {
   const real = d.expected ?? d.time;
   const time = el("span", "eta", d.cancelled ? d.time.slice(11, 16) : eta(real));
   if (!d.cancelled) time.dataset.time = real;
-  const when = el("span", `slot${d.cancelled ? " gone" : d.late ? " late" : d.live ? " on" : ""}`, time,
-    el("span", "delay", d.cancelled ? "Suprimido" : d.late ? `+${d.late} min` : d.live ? "en directo" : ""));
+  const when = el("span", `slot${d.cancelled ? " gone" : d.late ? " late" : d.live || d.ontime ? " on" : ""}`, time,
+    el("span", "delay", d.cancelled ? "Suprimido" : d.late ? `+${d.late} min` : d.live ? "en directo" : d.ontime ? "en hora" : ""));
   const via = el("span", "via bare", String(d.platform ?? ""));
   Object.assign(via.dataset, { trip: d.tripId, time: d.time, planned: d.platform ?? "" });
   return [when,

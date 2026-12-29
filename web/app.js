@@ -5,8 +5,10 @@ import { fetchPlatforms, platformOf } from "./platforms.js";
 import { progress, progressText } from "./timeline.js";
 import { refreshRows, rowContent } from "./rows.js";
 import { icon } from "./icons.js";
+import { installButton } from "./install.js";
 import { zoneOf } from "./zones.js";
 import { fetchArrivals, fetchDelays, liveOf, mergeArrivals, withDelays } from "./live.js";
+import { feedBadge, feedKind, feedState, modeIcon } from "./status.js";
 import { goingTo, nearest, recent, search, stationList, visited } from "./search.js";
 
 const app = document.getElementById("app");
@@ -32,6 +34,7 @@ const nowParts = (zone = ZONE) => Object.fromEntries(new Intl.DateTimeFormat("en
 }).formatToParts(new Date()).map((p) => [p.type, p.value]));
 const today = (zone) => { const p = nowParts(zone); return `${p.year}-${p.month}-${p.day}`; };
 const clock = (iso) => iso.slice(11, 16);
+const timeNow = (zone) => { const p = nowParts(zone); return `${p.hour}:${p.minute}`; };
 const longDate = (d) => new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
 const stamp = (ms) => new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: ZONE }).format(ms);
 
@@ -116,7 +119,8 @@ function stationRow(s, km) {
   const lines = (s.lines ?? []).slice(0, 8);
   return h("li", { class: "row" }, link(`/estacion/${encodeURIComponent(s.id)}`, { class: "station" },
     h("span", { class: "name" }, s.name),
-    h("span", { class: "dim" }, km === undefined ? s.operator : `${s.operator} · ${km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`}`),
+    h("span", { class: "dim by" }, icon(modeIcon(s.id)), h("span", {}, km === undefined ? s.operator : `${s.operator} · ${km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`}`),
+      feedKind(s.id) ? h("span", { class: "rt" }, icon("radio"), "Tiempo real") : null),
     lines.length ? h("span", { class: "lines" }, lines.map(([line, color]) => badge(line, color))) : null));
 }
 
@@ -145,6 +149,7 @@ function home() {
   app.replaceChildren(
     link("/buscar", { class: "searchbox" }, icon("search"), "¿Desde qué estación sales?"),
     ...nearby(),
+    installButton(),
     ...(favs.length ? [heading("Guardadas"), ...favs.map(favoriteBlock)] : []),
     ...(last.length ? [heading("Recientes"), h("ul", { class: "plain" }, last.map((s) => stationRow(s)))] : []),
     ...(favs.length || last.length ? [] : [h("p", { class: "dim hint" }, "Las estaciones que mires aparecerán aquí. Con la estrella de una estación la tendrás siempre a mano, con sus próximos trenes.")]));
@@ -188,11 +193,14 @@ function favoriteBlock(fav) {
     try {
       const date = today(zoneOf(fav.id));
       const { data, savedAt } = await dayTimetable(fav.id, date);
-      const delays = /^renfe(ld)?:/.test(fav.id) && !savedAt ? await fetchDelays() : {};
-      const found = fromInstant({ ...data, departures: withDelays(data.departures, delays) }, Date.now());
-      const departures = mergeArrivals(found.departures, savedAt ? [] : await fetchArrivals(fav.id));
+      const kind = feedKind(fav.id);
+      const delays = kind === "delays" && !savedAt ? await fetchDelays(fav.id) : null;
+      const found = fromInstant({ ...data, departures: withDelays(data.departures, delays ?? {}) }, Date.now());
+      const arrivals = kind === "arrivals" && !savedAt ? await fetchArrivals(fav.id) : null;
+      const departures = mergeArrivals(found.departures, arrivals);
+      const state = feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt) });
       const status = departures.length ? "ok" : found.status;
-      body.replaceChildren(...[savedNotice(savedAt), departures.length ? departureRows(departures.slice(0, 3), "/?inicio=1") : h("p", { class: "dim" }, emptyText(status, date))].filter(Boolean));
+      body.replaceChildren(...[feedBadge(state, timeNow(zoneOf(fav.id))), savedNotice(savedAt), departures.length ? departureRows(departures.slice(0, 3), "/?inicio=1") : h("p", { class: "dim" }, emptyText(status, date))].filter(Boolean));
       paintPlatforms(body, fav.id);
     } catch (e) {
       body.replaceChildren(e.code === "station_not_found" ? gone(fav.id) : failure(errorText(e), load));
@@ -247,11 +255,11 @@ function station(id, params) {
       save.hidden = false;
       save.onclick = () => { setFavorite(data.station, !isFavorite(id)); paint(); };
       paint();
-      const live = /^renfe(ld)?:/.test(id);
-      const delays = live && !savedAt ? await fetchDelays() : {};
+      const kind = feedKind(id);
+      const delays = kind === "delays" && !savedAt ? await fetchDelays(id) : null;
       if (n !== render) return;
-      const found = fromInstant({ ...data, departures: withDelays(data.departures, delays) }, chosen ? instant(date, time, zoneOf(id)) : Date.now());
-      const arrivals = chosen || savedAt ? [] : await fetchArrivals(id);
+      const found = fromInstant({ ...data, departures: withDelays(data.departures, delays ?? {}) }, chosen ? instant(date, time, zoneOf(id)) : Date.now());
+      const arrivals = kind === "arrivals" && !chosen && !savedAt ? await fetchArrivals(id) : null;
       if (n !== render) return;
       departures = mergeArrivals(found.departures, arrivals);
       const status = departures.length ? "ok" : found.status;
@@ -265,7 +273,8 @@ function station(id, params) {
           filter();
         } }, badge(name, color))));
       body.replaceChildren(...[
-        h("p", { class: "dim" }, `${data.station.operator} · Horario programado${Object.keys(delays).length ? " con retrasos en tiempo real" : arrivals.length ? " y llegadas en directo" : ""} · ${longDate(date)}`),
+        feedBadge(feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt), later: chosen }), timeNow(zone)),
+        h("p", { class: "dim" }, `${data.station.operator} · ${longDate(date)}`),
         savedNotice(savedAt),
         departures.length ? list : h("p", { class: "notice" }, emptyText(status, date)),
       ].filter(Boolean));
@@ -278,7 +287,7 @@ function station(id, params) {
   load();
   const timer = setInterval(() => {
     if (document.visibilityState !== "visible") return;
-    if (id.startsWith("metrovalencia:") && !chosen) return load(true);
+    if (feedKind(id) && !chosen) return load(true); // retrasos y llegadas al día
     paintPlatforms(body, id);
     refreshRows(body);
   }, 30000);
@@ -297,9 +306,13 @@ function train(id, params) {
 
   let stops = null, delay = 0, cancelled = false;
   async function follow() {
-    if (!/^renfe(ld)?:/.test(id) || !stops) return mark();
-    const live = liveOf(await fetchDelays(), { tripId: id, time: stops[0].departure ?? stops[0].arrival });
+    if (!stops) return;
+    const kind = feedKind(id) === "delays" ? "delays" : null; // las llegadas en directo son por estación, no por tren
+    const delays = kind ? await fetchDelays(id) : null;
+    const live = liveOf(delays, { tripId: id, time: stops[0].departure ?? stops[0].arrival });
     if (n !== render) return;
+    const state = kind && delays && !live ? "unknown" : feedState(kind, delays);
+    body.querySelector(".feed")?.replaceWith(feedBadge(state, timeNow(zoneOf(id))));
     delay = live?.delay ?? 0;
     cancelled = Boolean(live?.cancelled);
     mark();
@@ -328,7 +341,8 @@ function train(id, params) {
       if (n !== render) return;
       body.replaceChildren(
         h("h1", { class: "journey" }, badge(t.line, t.color), h("span", {}, t.origin, " ", icon("arrow-right"), h("span", { class: "sr" }, " a "), " ", t.destination)),
-        h("p", { class: "dim" }, `${t.operator} · Horario programado · servicio del ${longDate(t.serviceDate)}`),
+        feedBadge(feedState(feedKind(id) === "delays" ? "delays" : null)),
+        h("p", { class: "dim" }, `${t.operator} · servicio del ${longDate(t.serviceDate)}`),
         h("p", { class: "where", role: "status" }),
         h("ol", { class: "timeline", style: `--route:${t.color}` }, t.stops.map((s) => h("li", { class: `stop${s.sequence === selected ? " selected" : ""}`, "aria-current": s.sequence === selected ? "true" : null },
           link(`/estacion/${encodeURIComponent(s.stationId)}`, {},

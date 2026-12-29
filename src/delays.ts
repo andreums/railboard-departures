@@ -6,7 +6,8 @@ const MAX_AGE = 180000;
 const TTL = 20000;
 
 export interface Live { delay?: number; cancelled?: boolean }
-export type Delays = () => Promise<Record<string, Live>>;
+/** `live`: los operadores cuya fuente ha respondido con datos recientes. */
+export type Delays = () => Promise<{ trips: Record<string, Live>; live: string[] }>;
 
 interface Update {
   trip?: { tripId?: string; scheduleRelationship?: string };
@@ -44,24 +45,27 @@ export function parseDelays(db: DatabaseSync, source: string, feed: Feed, now: n
 
 /** Una descarga compartida cada 20 s como mucho, y solo cuando alguien consulta. Si falla, no hay retrasos. */
 export function liveDelays(db: DatabaseSync, feeds: { source: string; url: string }[], fetcher: typeof fetch = fetch, clock = Date.now): Delays {
-  let at = -Infinity, trips: Record<string, Live> = {}, pending: Promise<void> | null = null;
+  let at = -Infinity, trips: Record<string, Live> = {}, live: string[] = [], pending: Promise<void> | null = null;
   const refresh = async () => {
     const read = await Promise.all(feeds.filter((f) => f.url).map(async ({ source, url }) => {
       try {
         const res = await fetcher(url, { signal: AbortSignal.timeout(4000) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return parseDelays(db, source, await res.json() as Feed, clock());
+        const feed = await res.json() as Feed;
+        const fresh = clock() - Number(feed.header?.timestamp) * 1000 <= MAX_AGE;
+        return { source: fresh ? source : null, trips: parseDelays(db, source, feed, clock()) };
       } catch (e) {
         console.error(`Retrasos de ${source} no disponibles: ${(e as Error).message}`);
-        return {};
+        return { source: null, trips: {} };
       }
     }));
-    trips = Object.assign({}, ...read);
+    trips = Object.assign({}, ...read.map((r) => r.trips));
+    live = read.flatMap((r) => r.source ?? []);
     at = clock();
     pending = null;
   };
   return async () => {
     if (clock() - at > TTL) await (pending ??= refresh());
-    return trips;
+    return { trips, live };
   };
 }

@@ -12,7 +12,7 @@ const WEB = new URL("../web/", import.meta.url);
 const FILES: Record<string, string> = {
   "index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "cache.js": "text/javascript; charset=utf-8",
   "styles.css": "text/css; charset=utf-8", "badges.js": "text/javascript; charset=utf-8", "panel.js": "text/javascript; charset=utf-8",
-  "platforms.js": "text/javascript; charset=utf-8", "tft.js": "text/javascript; charset=utf-8", "rows.js": "text/javascript; charset=utf-8", "icons.js": "text/javascript; charset=utf-8", "search.js": "text/javascript; charset=utf-8", "zones.js": "text/javascript; charset=utf-8", "live.js": "text/javascript; charset=utf-8",
+  "platforms.js": "text/javascript; charset=utf-8", "tft.js": "text/javascript; charset=utf-8", "rows.js": "text/javascript; charset=utf-8", "icons.js": "text/javascript; charset=utf-8", "search.js": "text/javascript; charset=utf-8", "zones.js": "text/javascript; charset=utf-8", "live.js": "text/javascript; charset=utf-8", "status.js": "text/javascript; charset=utf-8", "install.js": "text/javascript; charset=utf-8",
   ...Object.fromEntries(["board", "def", "drum", "geometry", "render", "svg", "ticker", "words"].map((n) => [`solari/${n}.js`, "text/javascript; charset=utf-8"])), "timeline.js": "text/javascript; charset=utf-8", "sw.js": "text/javascript; charset=utf-8",
   "manifest.webmanifest": "application/manifest+json", "icon-192.png": "image/png", "icon-512.png": "image/png",
 };
@@ -26,7 +26,7 @@ function json(res: ServerResponse, status: number, body: unknown) {
   res.end(gzip ? gzipSync(text) : text);
 }
 
-export function createApp(db: DatabaseSync, platforms: Platforms = async () => ({}), delays: Delays = async () => ({}), arrivals: Arrivals = async () => []) {
+export function createApp(db: DatabaseSync, platforms: Platforms = async () => ({}), delays: Delays = async () => ({ trips: {}, live: [] }), arrivals: Arrivals = async () => null) {
   return createServer(async (req, res) => {
     try {
       if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method_not_allowed" });
@@ -35,7 +35,7 @@ export function createApp(db: DatabaseSync, platforms: Platforms = async () => (
       if (path.startsWith("/api/")) {
         if (!hasData(db)) return json(res, 503, { error: "no_data" });
         if (path === "/api/sources") return json(res, 200, { sources: loadedSources(db), updated: updatedDates(db) });
-        if (path === "/api/delays") return json(res, 200, { trips: await delays() });
+        if (path === "/api/delays") return json(res, 200, await delays());
         if (path === "/api/index") return json(res, 200, { stations: stationIndex(db) });
         if (path === "/api/stations") return json(res, 200, searchStations(db, (url.searchParams.get("q") ?? "").slice(0, 80)));
         let m = /^\/api\/stations\/([^/]+)\/departures$/.exec(path);
@@ -51,7 +51,10 @@ export function createApp(db: DatabaseSync, platforms: Platforms = async () => (
         m = /^\/api\/stations\/([^/]+)\/platforms$/.exec(path);
         if (m) return json(res, 200, { platforms: await platforms(decodeURIComponent(m[1])) });
         m = /^\/api\/stations\/([^/]+)\/arrivals$/.exec(path);
-        if (m) return json(res, 200, { arrivals: await arrivals(decodeURIComponent(m[1])) });
+        if (m) {
+          const found = await arrivals(decodeURIComponent(m[1]));
+          return json(res, 200, { arrivals: found ?? [], ok: found !== null });
+        }
         m = /^\/api\/trips\/([^/]+)$/.exec(path);
         if (m) {
           const date = url.searchParams.get("serviceDate") ?? "";

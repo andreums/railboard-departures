@@ -1,5 +1,6 @@
 /** Panel a pantalla completa con el aspecto de los monitores actuales de ADIF. Sin logotipos. */
 import { refreshRows, rowContent } from "./rows.js";
+import { feedBadge } from "./status.js";
 
 const el = (tag, cls, ...children) => {
   const node = document.createElement(tag);
@@ -9,9 +10,9 @@ const el = (tag, cls, ...children) => {
 };
 
 export function mountTft(host, { pick, zone = "Europe/Madrid" }) {
-  let drawn = "";
-  const where = el("div", "tft-where"), clock = el("div", "tft-clock"), note = el("div", "tft-note"), rows = el("div", "tft-rows");
-  host.replaceChildren(el("div", "tft", el("div", "tft-head", el("h1", "", "Salidas"), where, clock), note, rows));
+  let drawn = "", badged = "";
+  const where = el("div", "tft-where"), clock = el("div", "tft-clock"), note = el("div", "tft-note"), feed = el("div", "tft-feed"), rows = el("div", "tft-rows");
+  host.replaceChildren(el("div", "tft", el("div", "tft-head", el("h1", "", "Salidas"), where, clock), feed, note, rows));
   note.hidden = true;
 
   function tick() {
@@ -24,12 +25,13 @@ export function mountTft(host, { pick, zone = "Europe/Madrid" }) {
   resize.observe(rows);
 
   return {
-    setFrame({ list, station, warning, live, direct }) {
-      where.replaceChildren(station, el("small", "", live ? "Con retrasos en tiempo real" : direct ? "Con llegadas en directo" : "Horario programado"));
+    setFrame({ list, station, warning, state, checked }) {
+      where.textContent = station;
+      if (`${state} ${checked}` !== badged) { badged = `${state} ${checked}`; feed.replaceChildren(feedBadge(state, checked)); }
       note.hidden = !warning;
       note.textContent = warning;
       const shown = list.slice(0, 30);
-      const key = JSON.stringify(shown.map((d) => [d.tripId, d.time, d.platform, d.late, d.cancelled, d.live, d.destination]));
+      const key = JSON.stringify(shown.map((d) => [d.tripId, d.time, d.platform, d.late, d.cancelled, d.ontime, d.live, d.destination]));
       if (key === drawn) return;
       drawn = key;
       const top = rows.scrollTop;

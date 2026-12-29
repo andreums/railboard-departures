@@ -20,7 +20,8 @@ import { goingTo, nearest, search } from "../web/search.js";
 import { stationIndex } from "../src/queries.ts";
 import { liveArrivals, parseArrivals } from "../src/arrivals.ts";
 import { mergeArrivals } from "../web/live.js";
-import { parseDelays } from "../src/delays.ts";
+import { liveDelays, parseDelays } from "../src/delays.ts";
+import { feedKind, feedState } from "../web/status.js";
 import { withDelays } from "../web/live.js";
 import { platformOf } from "../web/platforms.js";
 import { lineColor, NEUTRAL } from "../src/line-colors.ts";
@@ -290,7 +291,7 @@ test("Metrovalencia en directo: se lee la espera y sustituye al programado del m
   assert.deepEqual(merged.map((d) => [d.time.slice(11, 16), Boolean(d.live), d.stops.length]), [["08:02", true, 1], ["08:20", false, 0]]);
   let calls = 0;
   const ask = liveArrivals("http://x", (id) => id === "metrovalencia:1", (async () => { calls++; return new Response(JSON.stringify({ html })); }) as typeof fetch, () => now);
-  assert.equal((await ask("metrovalencia:1")).length, 2);
+  assert.equal((await ask("metrovalencia:1"))!.length, 2);
   await ask("metrovalencia:1");
   assert.deepEqual(await ask("metrovalencia:999"), []);
   assert.deepEqual(await ask("renfe:1"), []);
@@ -317,4 +318,18 @@ test("API: contratos, errores y ficheros", async () => {
   assert.equal((await get("/estacion/renfe%3AVAL"))[1], "text/html");
   assert.equal((await get("/../package.json"))[0], 404);
   assert.equal((await get("/sw.js"))[1], "text/javascript");
+});
+
+test("tiempo real: se distingue en directo, caído, sin datos y solo horario", async () => {
+  assert.equal(feedState(feedKind("renfe:65000"), {}), "delays");
+  assert.equal(feedState(feedKind("renfe:65000"), null), "down");
+  assert.equal(feedState(feedKind("metrovalencia:1"), []), "quiet");
+  assert.equal(feedState(feedKind("fgc:PC"), null), "none");
+  assert.equal(feedState(feedKind("renfe:65000"), {}, { later: true }), "later");
+  const down = liveArrivals("http://x", () => true, (async () => new Response("", { status: 500 })) as typeof fetch);
+  assert.equal(await down("metrovalencia:1"), null);
+  const now = at("2026-12-28T10:00:00+01:00");
+  const stale = liveDelays(db, [{ source: "renfe", url: "http://x" }], (async () => new Response(JSON.stringify({ header: { timestamp: "1" }, entity: [] }))) as typeof fetch, () => now);
+  assert.deepEqual(await stale(), { trips: {}, live: [] });
+  assert.equal(withDelays([{ tripId: "renfe:t", time: "2026-12-28T10:05:00+01:00" }], { "renfe:t": { delay: 0 } }, now)[0].ontime, true);
 });
