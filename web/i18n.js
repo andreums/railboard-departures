@@ -19,6 +19,7 @@ const TABLE = {
   "Horario": ["Horari", "Horario", "Ordutegia", "Orari"],
   "Completa": ["Completa", "Completa", "Osoa", "Completa"],
   "Ahora": ["Ara", "Agora", "Orain", "Ara"],
+  "Cambiar día y hora": ["Canvia el dia i l'hora", "Cambiar día e hora", "Aldatu eguna eta ordua", "Cambiar dia e ora"],
   "Idioma": ["Idioma", "Idioma", "Hizkuntza", "Lengua"],
   "Salidas": ["Sortides", "Saídas", "Irteerak", "Gessudes"],
   "salida": ["sortida", "saída", "irteera", "gessuda"],

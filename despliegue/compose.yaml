@@ -4,10 +4,17 @@ services:
     build: { context: .., dockerfile: despliegue/Dockerfile }
     restart: unless-stopped
     environment:
+      SQLITE_TMPDIR: /app/data
       RAILBOARD_SOURCES: renfe,fgc,renfeld,euskotren,metrobilbao,metroligero,metrolisboa,sncf,metrovalencia,tramalacant
     ports: ["127.0.0.1:8090:5180"]
     volumes: ["datos:/app/data"]
     mem_limit: 1g
+    pids_limit: 128
+    # Solo se puede escribir en el volumen de datos y en /tmp.
+    read_only: true
+    tmpfs: ["/tmp:size=256m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     logging: { options: { max-size: "10m", max-file: "3" } }
 volumes:
   datos:

@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { gzipSync } from "node:zlib";
 import { departures, hasData, loadedSources, searchStations, stationIndex, tripDetail, updatedDates } from "./queries.ts";
 import { isDate } from "./time.ts";
+import { rateLimit } from "./limit.ts";
 import type { Platforms } from "./platforms.ts";
 import type { Delays } from "./delays.ts";
 import type { Arrivals } from "./arrivals.ts";
@@ -29,6 +30,8 @@ function json(res: ServerResponse, status: number, body: unknown) {
 
 export function createApp(db: DatabaseSync, platforms: Platforms = async () => ({}), delays: Delays = async () => ({ trips: {}, live: [] }), arrivals: Arrivals = async () => null,
   alerts: Alerts = async () => ({ alerts: [], ok: false }), health: () => Promise<{ ok: boolean; problems: string[] }> = async () => ({ ok: true, problems: [] })) {
+  // Una pantalla pide unas diez cosas y el panel refresca cada 20 s: de sobra para varios móviles tras la misma IP.
+  const allowed = rateLimit(240);
   return createServer(async (req, res) => {
     try {
       if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method_not_allowed" });
@@ -37,6 +40,9 @@ export function createApp(db: DatabaseSync, platforms: Platforms = async () => (
       if (path.startsWith("/api/")) {
         // Antes que nada: sin datos también tiene que contestar.
         if (path === "/api/health") { const state = await health(); return json(res, state.ok ? 200 : 503, state); }
+        // El puerto solo lo alcanza el proxy, que añade la IP real al final de X-Forwarded-For.
+        const client = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",").at(-1)!.trim();
+        if (!allowed(client)) { res.setHeader("retry-after", "60"); return json(res, 429, { error: "too_many_requests" }); }
         if (!hasData(db)) return json(res, 503, { error: "no_data" });
         if (path === "/api/sources") return json(res, 200, { sources: loadedSources(db), updated: updatedDates(db) });
         if (path === "/api/delays") return json(res, 200, await delays());

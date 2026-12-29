@@ -243,3 +243,31 @@ button:active, .button:active, .searchbox:active { transform:scale(.98); }
 .operators .mark { width:100%; height:auto; }
 .mark { flex:none; width:96px; height:32px; }
 .by .mark { width:72px; height:24px; }
+
+/* Horario: cabecera corta, para que se vean trenes. */
+.station-head { align-items:flex-start; }
+.station-head h1 { margin:0 0 var(--s1); }
+.station-head .mark { width:72px; height:24px; }
+.station-head ~ .when { margin-block:var(--s2); }
+.station-head ~ .when :is(input, .button) { min-height:40px; padding-block:var(--s1); }
+.station-meta { display:flex; flex-wrap:wrap; align-items:center; gap:var(--s2); }
+.moment { min-height:40px; padding-block:var(--s1); font-weight:700; font-variant-numeric:tabular-nums; }
+.block .head .mark { width:72px; height:24px; }
+.station-head ~ .where-to { min-height:var(--tap); }
+.station-head ~ .chips { position:sticky; top:calc(var(--bar) + env(safe-area-inset-top)); z-index:4; background:var(--bg); margin-inline:0; padding:var(--s2) var(--s3); }
+.station-head ~ div .feed { margin-block:var(--s1) var(--s2); padding-block:var(--s1); }
+@media (min-width:360px) { .station-head ~ div .feed.on { font-size:var(--t-xs); flex-wrap:nowrap; white-space:nowrap; padding-inline:var(--s2); } }
+.plain-link { color:inherit; text-decoration:none; }
+#here { display:none; flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:var(--t-l); line-height:var(--l-l); font-weight:800; }
+header.scrolled #brand { display:none; }
+header.scrolled #here { display:block; }
+
+/* Móviles estrechos: los destinos no deben partirse en tres líneas. */
+@media (max-width:380px) and (orientation:portrait) {
+  li.train > a, li.row > div, button.train { grid-template-columns:64px minmax(0,1fr) auto; padding-inline:var(--s2); }
+  .eta { font-size:var(--t-l); }
+  .dest { font-size:var(--t-m); }
+  .dest .badge { width:36px; height:20px; }
+  .side { min-width:28px; }
+  .num { display:none; }
+}

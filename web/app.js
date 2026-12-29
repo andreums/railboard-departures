@@ -124,7 +124,7 @@ async function paintPlatforms(container, stationId) {
 /** Una estación en una lista: nombre, operador, sus líneas y, si se sabe, a qué distancia. */
 function stationRow(s, km, { operator = false } = {}) {
   const lines = (s.lines ?? []).slice(0, 8);
-  return h("li", { class: "row" }, link(`/panel/${encodeURIComponent(s.id)}`, { class: "station" },
+  return h("li", { class: "row" }, link(`/estacion/${encodeURIComponent(s.id)}`, { class: "station" },
     h("span", { class: "name" }, s.name),
     h("span", { class: "dim by" }, operator ? operatorMark(sourceOf(s.id)) : null, km === undefined ? null : h("span", {}, km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`),
       feedKind(s.id) ? h("span", { class: "rt" }, icon("radio"), t("Tiempo real")) : null),
@@ -210,13 +210,13 @@ function nearby(options) {
 
 function home() {
   const favs = favorites(), last = recent().filter((r) => !favs.some((f) => f.id === r.id));
-  if (location.pathname === "/" && !location.search && favs.length === 1) return go(`/panel/${encodeURIComponent(favs[0].id)}`, true);
+  if (location.pathname === "/" && !location.search && favs.length === 1) return go(`/estacion/${encodeURIComponent(favs[0].id)}`, true);
   app.replaceChildren(
     link("/buscar", { class: "searchbox" }, icon("search"), t("¿Desde qué estación sales?")),
     ...nearby(),
     installButton(),
     ...(favs.length ? [heading(t("Guardadas")), ...favs.map(favoriteBlock)] : []),
-    ...(last.length ? [heading(t("Recientes")), h("ul", { class: "plain" }, last.map((s) => stationRow(s)))] : []),
+    ...(last.length ? [heading(t("Recientes")), h("ul", { class: "plain" }, last.map((s) => stationRow(s, undefined, { operator: true })))] : []),
     ...(favs.length || last.length ? [] : [h("p", { class: "dim hint" }, t("Las estaciones que mires aparecerán aquí. Con la estrella de una estación la tendrás siempre a mano, con sus próximos trenes."))]));
   stationList().catch(() => {}); // deja el buscador listo
 }
@@ -275,8 +275,11 @@ function favoriteBlock(fav) {
     }
   }
   load();
-  return h("section", { class: "block" }, h("div", { class: "head" }, h("h2", {}, fav.name), link(href, { class: "button" }, t("Abrir panel"))), body);
+  return h("section", { class: "block" }, h("div", { class: "head" }, h("div", {}, h("h2", {}, link(`/estacion/${encodeURIComponent(fav.id)}`, { class: "plain-link" }, fav.name)), operatorMark(sourceOf(fav.id))), link(href, { class: "button" }, t("Abrir panel"))),
+    body);
 }
+
+let picking = ""; // estación con el selector de día y hora abierto: sobrevive a repintar
 
 function station(id, params) {
   const n = render;
@@ -294,6 +297,11 @@ function station(id, params) {
   const title = h("h1", {}, t("Estación"));
   const save = h("button", { class: "iconic", hidden: true });
   const body = h("div", {}, loading());
+  // El nombre pasa a la cabecera cuando el título queda fuera de la vista.
+  const bar = document.querySelector("header");
+  const watch = new IntersectionObserver(([entry]) => bar.classList.toggle("scrolled", !entry.isIntersecting),
+    { rootMargin: `-${bar.offsetHeight}px 0px 0px 0px` });
+  watch.observe(title);
   const list = h("div"), chips = h("div", { class: "chips" });
   let departures = [], line = "";
   const where = h("input", { type: "search", class: "where-to", "aria-label": t("Filtrar por destino o parada"), placeholder: t("¿A dónde vas?"), autocomplete: "off", hidden: true,
@@ -303,8 +311,18 @@ function station(id, params) {
     list.replaceChildren(shown.length ? departureRows(shown, here, id) : h("p", { class: "notice" }, t("Ningún tren de los que quedan pasa por ahí.")));
     paintPlatforms(list, id);
   }
-  app.replaceChildren(h("div", { class: "head" }, title, save),
-    h("div", { class: "when" }, day, hour, chosen ? link(location.pathname, { class: "button" }, icon("clock"), t("Ahora")) : null), where, chips, body);
+  // Día y hora en un solo botón; los dos campos solo se ven al cambiarlos.
+  const when = h("div", { class: "when", id: "when", hidden: picking !== id }, day, hour,
+    chosen ? link(location.pathname, { class: "button" }, t("Ahora")) : null);
+  const moment = chosen ? `${new Intl.DateTimeFormat(document.documentElement.lang, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`))} · ${time}` : t("Ahora");
+  const pick = h("button", { class: "moment", "aria-controls": "when", "aria-expanded": String(picking === id),
+    "aria-label": `${t("Cambiar día y hora")}: ${moment}`, onclick: () => {
+      picking = when.hidden ? id : "";
+      when.hidden = !when.hidden;
+      pick.setAttribute("aria-expanded", String(!when.hidden));
+    } }, icon("clock"), moment);
+  app.replaceChildren(h("div", { class: "head station-head" }, h("div", {}, title, h("div", { class: "station-meta" }, operatorMark(sourceOf(id)), pick)), save),
+    when, where, chips, body);
 
   /** `quiet` refresca sin vaciar la pantalla. */
   async function load(quiet) {
@@ -313,6 +331,7 @@ function station(id, params) {
       const { data, savedAt } = await dayTimetable(id, date);
       if (n !== render) return;
       title.textContent = data.station.name;
+      document.querySelector("#here").textContent = data.station.name;
       const paint = () => {
         const on = isFavorite(id);
         save.replaceChildren(icon("star"));
@@ -340,7 +359,7 @@ function station(id, params) {
           } }, badge(name, color))));
         body.replaceChildren(...[
           pending ? null : feedBadge(feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt), later: chosen, adif }), timeNow(zone)),
-          h("p", { class: "dim" }, `${data.station.operator} · ${longDate(date)}`),
+          chosen ? h("p", { class: "dim" }, longDate(date)) : null,
           savedNotice(savedAt),
           departures.length ? list : h("p", { class: "notice" }, emptyText(status, date)),
         ].filter(Boolean));
@@ -363,7 +382,11 @@ function station(id, params) {
     paintPlatforms(body, id);
     refreshRows(body);
   }, 30000);
-  return () => clearInterval(timer);
+  return () => {
+    clearInterval(timer);
+    watch.disconnect();
+    bar.classList.remove("scrolled");
+  };
 }
 
 function train(id, params) {
@@ -418,7 +441,7 @@ function train(id, params) {
         h("p", { class: "dim" }, `${trip.operator} · ${t("servicio del {fecha}", { fecha: longDate(trip.serviceDate) })}`),
         h("p", { class: "where", role: "status" }),
         h("ol", { class: "timeline", style: `--route:${trip.color}` }, trip.stops.map((s) => h("li", { class: `stop${s.sequence === selected ? " selected" : ""}`, "aria-current": s.sequence === selected ? "true" : null },
-          link(`/panel/${encodeURIComponent(s.stationId)}`, {},
+          link(`/estacion/${encodeURIComponent(s.stationId)}`, {},
             h("span", { class: "time" }, s.departure || s.arrival ? clock(s.departure ?? s.arrival) : "—"),
             h("span", { class: "rail", "aria-hidden": "true" }, icon("train-front")),
             h("span", {}, s.name),
@@ -466,7 +489,7 @@ function adifTrain(number, stationId, back, body) {
       h("ol", { class: "timeline", style: `--route:${train.color ?? "var(--line)"}` }, stops.map((s, i) => {
         const content = [h("span", { class: "time" }, s.time ? clock(s.time) : "—"), h("span", { class: "rail", "aria-hidden": "true" }), h("span", {}, s.name),
           h("span", { class: i ? "dim" : "via" }, !i && train.platform ? t("Vía {via}", { via: train.platform }) : "")];
-        return h("li", { class: `stop${i ? "" : " selected"}` }, s.id ? link(`/panel/${encodeURIComponent(s.id)}`, {}, ...content) : h("div", {}, ...content));
+        return h("li", { class: `stop${i ? "" : " selected"}` }, s.id ? link(`/estacion/${encodeURIComponent(s.id)}`, {}, ...content) : h("div", {}, ...content));
       })));
   }
   body.replaceChildren(loading());
@@ -589,7 +612,7 @@ function route() {
   leave = null;
   const url = new URL(location.href);
   const [, kind, raw] = url.pathname.split("/");
-  setBack(kind === "estacion" || kind === "buscar" || kind === "acerca" ? "/?inicio=1" : kind === "operador" ? "/buscar" : kind === "avisos" && raw ? `/panel/${raw}` : null);
+  setBack(kind === "estacion" || kind === "buscar" || kind === "acerca" ? "/?inicio=1" : kind === "operador" ? "/buscar" : kind === "avisos" && raw ? `/estacion/${raw}` : null);
   paintTabs();
   scrollTo(0, 0);
   if (kind === "estacion" && raw) leave = station(decodeURIComponent(raw), url.searchParams);

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../src/app.ts";
+import { rateLimit } from "../src/limit.ts";
 import { openDb } from "../src/db.ts";
 import { importFeed } from "../src/import.ts";
 import { departures, searchStations, tripDetail } from "../src/queries.ts";
@@ -443,4 +444,12 @@ test("idiomas: todos tienen cada texto de la interfaz, con sus mismos huecos", (
 
 test("cada operador tiene su rótulo", () => {
   assert.deepEqual(SOURCES.map((s) => s.source).filter((s) => !(s in OPERATORS)), []);
+});
+
+test("límite de peticiones: por cliente, y se renueva cada minuto", () => {
+  let now = 0;
+  const allowed = rateLimit(2, () => now);
+  assert.deepEqual([allowed("a"), allowed("a"), allowed("a"), allowed("b")], [true, true, false, true]);
+  now = 60000;
+  assert.equal(allowed("a"), true);
 });
