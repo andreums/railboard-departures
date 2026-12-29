@@ -1,5 +1,5 @@
 {
-  "name": "Railboard", "short_name": "Railboard", "lang": "es",
+  "name": "Railboard Departures", "short_name": "Railboard", "lang": "es",
   "start_url": "/", "scope": "/", "display": "standalone",
   "background_color": "#0d1f42", "theme_color": "#0d1f42",
   "icons": [

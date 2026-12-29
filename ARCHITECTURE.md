@@ -1,6 +1,6 @@
 # Arquitectura
 
-Railboard es un servidor Node sin dependencias que importa horarios GTFS a SQLite y sirve una PWA escrita en JavaScript sin paso de compilación.
+Railboard Departures es un servidor Node sin dependencias que importa horarios GTFS a SQLite y sirve una PWA escrita en JavaScript sin paso de compilación.
 
 ```mermaid
 flowchart LR
@@ -71,6 +71,8 @@ Tablas: `sources` (versión activa), `versions`, `stops`, `routes`, `trips`, `st
 | `adif.js` | Panel de Adif: el navegador conecta directamente (el servidor recibe un 403) |
 | `status.js` | Qué tiempo real hay y cómo está |
 | `alerts.js` | Avisos de Renfe: pestaña con número y pantalla `/avisos/{estación}` |
+| `i18n.js` | Castellano, catalán, valenciano, gallego, euskera y aranés. La clave es el texto en castellano |
+| `splash.js` | Arranque: `splash.webp`, generado en `splash/` |
 | `search.js`, `cache.js`, `timeline.js`, `platforms.js`, `zones.js` | Búsqueda, copia sin conexión, posición en el recorrido, vías y husos |
 | `install.js`, `sw.js` | Instalación como app y carcasa sin conexión |
 

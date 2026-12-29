@@ -46,6 +46,8 @@ const WIDTHS                                                               = {
   lamps: () => 6,
 };
 
+import { t } from '../i18n.js';
+
 /** Each variant's columns, as photographed. Keys are those of the hand-typed form. */
 const COLUMNS                                                 = {
   // Railboard Departures: solo salidas, estrecho para que se lea en un móvil.
@@ -98,7 +100,7 @@ export const LEGEND_SIZE = 8.5;
 export function layout(variant         , rows        )         {
   let x = FRAME.side + INNER.side;
   const fields = COLUMNS[variant].map(([key, kind, legend]) => {
-    const field = { key, kind, legend, x, width: WIDTHS[kind](key, variant) };
+    const field = { key, kind, legend: legend && t(legend), x, width: WIDTHS[kind](key, variant) };
     x += field.width + (kind === 'platform' ? 2 : variant === 'salidas' ? 3 : FIELD_GAP);
     return field;
   });

@@ -1,5 +1,6 @@
 /** «Instalar app»: el diálogo del navegador donde existe; en iPhone y iPad, cómo hacerlo a mano. */
 import { icon } from "./icons.js";
+import { t } from "./i18n.js";
 
 let offer = null;
 const waiting = new Set();
@@ -15,11 +16,11 @@ export function installButton() {
   box.className = "install";
   button.type = "button";
   button.className = "wide";
-  button.append(icon("download"), "Instalar la app");
+  button.append(icon("download"), t("Instalar la app"));
   help.className = "notice";
   help.hidden = true;
   help.setAttribute("role", "status");
-  help.append("En Safari, pulsa ", icon("share"), " Compartir y después «Añadir a pantalla de inicio».");
+  help.append(t("En Safari, pulsa"), " ", icon("share"), " ", t("Compartir y después «Añadir a pantalla de inicio»."));
   button.addEventListener("click", async () => {
     if (!offer) { help.hidden = !help.hidden; return; }
     const prompt = offer;

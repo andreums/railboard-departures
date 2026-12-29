@@ -1,5 +1,6 @@
 /** Qué tiempo real tiene cada operador y cómo está ahora: siempre dicho con icono y palabras. */
 import { icon } from "./icons.js";
+import { k, t } from "./i18n.js";
 
 export const feedKind = (id) => (/^renfe(ld)?:/.test(id) ? "delays" : id.startsWith("metrovalencia:") ? "arrivals" : null);
 
@@ -7,16 +8,16 @@ const MODE = { metrobilbao: "metro", metrolisboa: "metro", metrovalencia: "metro
 export const modeIcon = (id) => ({ metro: "train-front-tunnel", tram: "tram-front" })[MODE[id.split(":")[0]]] ?? "train-front";
 
 const TEXT = {
-  wait: ["radio", "Tiempo real", "consultando…"],
-  delays: ["radio", "En tiempo real", "retrasos y supresiones"],
-  arrivals: ["radio", "En tiempo real", "próximos trenes"],
-  adif: ["radio", "En tiempo real", "vías y retrasos de Adif"],
-  quiet: ["radio", "En tiempo real", "ningún tren en directo ahora"],
-  down: ["wifi-off", "Sin tiempo real ahora", "la fuente no responde"],
-  saved: ["wifi-off", "Sin conexión", "datos guardados"],
-  later: ["calendar", "Horario programado", "el tiempo real es solo para «Ahora»"],
-  none: ["calendar", "Solo horario programado", "sin datos en tiempo real"],
-  unknown: ["calendar", "Horario programado", "sin datos en directo de este tren"],
+  wait: ["radio", k("Tiempo real"), k("consultando…")],
+  delays: ["radio", k("En tiempo real"), k("retrasos y supresiones")],
+  arrivals: ["radio", k("En tiempo real"), k("próximos trenes")],
+  adif: ["radio", k("En tiempo real"), k("vías y retrasos de Adif")],
+  quiet: ["radio", k("En tiempo real"), k("ningún tren en directo ahora")],
+  down: ["wifi-off", k("Sin tiempo real ahora"), k("la fuente no responde")],
+  saved: ["wifi-off", k("Sin conexión"), k("datos guardados")],
+  later: ["calendar", k("Horario programado"), k("el tiempo real es solo para «Ahora»")],
+  none: ["calendar", k("Solo horario programado"), k("sin datos en tiempo real")],
+  unknown: ["calendar", k("Horario programado"), k("sin datos en directo de este tren")],
 };
 const TONE = { adif: "on", delays: "on", arrivals: "on", quiet: "on", down: "off", saved: "off" };
 
@@ -36,8 +37,8 @@ export function feedBadge(state, at = "") {
   const node = document.createElement("p"), strong = document.createElement("strong"), small = document.createElement("span");
   node.className = `feed ${TONE[state] ?? ""}`;
   node.setAttribute("role", "status");
-  strong.textContent = title;
-  small.textContent = at && TONE[state] === "on" ? `${detail} · ${at}` : detail;
+  strong.textContent = t(title);
+  small.textContent = at && TONE[state] === "on" ? `${t(detail)} · ${at}` : t(detail);
   node.append(icon(name), strong, small);
   return node;
 }

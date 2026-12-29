@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 /** Dónde debería estar el tren según el horario: parado en `at`, o camino de la parada `next`. */
 export function progress(stops, now) {
   const when = (iso, fallback) => Date.parse(iso ?? fallback);
@@ -11,8 +13,8 @@ export function progress(stops, now) {
 
 export function progressText(stops, p, clock) {
   const first = stops[0], last = stops.at(-1);
-  if (p.state === "waiting") return `Sale de ${first.name} a las ${clock(first.departure ?? first.arrival)}`;
-  if (p.state === "arrived") return `Recorrido terminado en ${last.name}`;
-  if (p.state === "stopped") return `Según horario, en ${stops[p.at].name}`;
-  return `Según horario, entre ${stops[p.next - 1].name} y ${stops[p.next].name}`;
+  if (p.state === "waiting") return t("Sale de {estacion} a las {hora}", { estacion: first.name, hora: clock(first.departure ?? first.arrival) });
+  if (p.state === "arrived") return t("Recorrido terminado en {estacion}", { estacion: last.name });
+  if (p.state === "stopped") return t("Según horario, en {estacion}", { estacion: stops[p.at].name });
+  return t("Según horario, entre {desde} y {hasta}", { desde: stops[p.next - 1].name, hasta: stops[p.next].name });
 }

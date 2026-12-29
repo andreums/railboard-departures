@@ -1,4 +1,4 @@
-# Railboard
+# Railboard Departures
 
 Horarios de tren, metro y tranvía en el móvil, con tiempo real donde lo hay. Publicado en https://horarios.andresmartinezsoto.eu.
 
@@ -9,6 +9,7 @@ Horarios de tren, metro y tranvía en el móvil, con tiempo real donde lo hay. P
 - Recorrido de cada tren como línea de tiempo.
 - Indica si hay tiempo real, si ha fallado o si es solo horario.
 - Instalable como app y usable sin conexión con lo ya consultado.
+- En castellano, catalán, valenciano, gallego, euskera y aranés.
 
 ## Cobertura
 
@@ -48,6 +49,14 @@ npm test
 ```
 
 Datos de prueba: `npm run import -- test/fixtures/gtfs`. Para probar varios operadores: `RAILBOARD_SOURCES=renfe,metrovalencia npm run import`.
+
+## Animación de arranque
+
+`web/splash.webp` se genera con [Remotion](https://www.remotion.dev) desde `splash/`, que tiene sus propias dependencias; la app no las necesita. Remotion es gratuito para particulares y equipos de hasta 3 personas ([licencia](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md)).
+
+```sh
+cd splash && npm install && npm run build   # necesita img2webp; CHROME=/ruta usa un Chrome ya instalado
+```
 
 ## Documentación
 

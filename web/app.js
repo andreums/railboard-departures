@@ -10,6 +10,7 @@ import { zoneOf } from "./zones.js";
 import { fetchArrivals, fetchDelays, liveOf, mergeArrivals, withDelays, withStation, adifOnly, byTime } from "./live.js";
 import { fetchStation } from "./adif.js";
 import { counter, fetchAlerts } from "./alerts.js";
+import { LANGS, getLang, setLang, longDate, stamp as stampIn, t } from "./i18n.js";
 import { feedBadge, feedKind, feedState, modeIcon } from "./status.js";
 import { goingTo, nearest, recent, search, stationList, visited } from "./search.js";
 
@@ -37,8 +38,7 @@ const nowParts = (zone = ZONE) => Object.fromEntries(new Intl.DateTimeFormat("en
 const today = (zone) => { const p = nowParts(zone); return `${p.year}-${p.month}-${p.day}`; };
 const clock = (iso) => iso.slice(11, 16);
 const timeNow = (zone) => { const p = nowParts(zone); return `${p.hour}:${p.minute}`; };
-const longDate = (d) => new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
-const stamp = (ms) => new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: ZONE }).format(ms);
+const stamp = (ms) => stampIn(ms, ZONE);
 
 /** Instante de una fecha y hora civiles del operador: prueba los dos desfases posibles. */
 function instant(date, time, zone = ZONE) {
@@ -85,12 +85,12 @@ function setFavorite(station, on) {
 
 // ── Piezas comunes ───────────────────────────────────────────────────
 /** Filas en hueco mientras llegan los horarios: la pantalla no salta al rellenarse. */
-const loading = () => h("div", { class: "skeleton", role: "status", "aria-label": "Cargando horarios" }, Array.from({ length: 5 }, () => h("div", {}, h("i"), h("i"), h("i"))));
-const failure = (text, retry) => h("div", { class: "notice", role: "alert" }, h("p", {}, text), h("button", { onclick: retry }, "Reintentar"));
-const errorText = (e) => (e.code === "no_data" ? "Todavía no hay ningún horario importado." : "No se ha podido consultar el horario.");
+const loading = () => h("div", { class: "skeleton", role: "status", "aria-label": t("Cargando horarios") }, Array.from({ length: 5 }, () => h("div", {}, h("i"), h("i"), h("i"))));
+const failure = (text, retry) => h("div", { class: "notice", role: "alert" }, h("p", {}, text), h("button", { onclick: retry }, t("Reintentar")));
+const errorText = (e) => (e.code === "no_data" ? t("Todavía no hay ningún horario importado.") : t("No se ha podido consultar el horario."));
 const gone = (id) => h("div", { class: "notice" },
-  h("p", {}, "Esta estación ya no está disponible."),
-  isFavorite(id) ? h("button", { onclick: () => { setFavorite({ id }, false); go("/?inicio=1", true); } }, "Quitar de guardadas") : link("/?inicio=1", { class: "button" }, "Buscar otra"));
+  h("p", {}, t("Esta estación ya no está disponible.")),
+  isFavorite(id) ? h("button", { onclick: () => { setFavorite({ id }, false); go("/?inicio=1", true); } }, t("Quitar de guardadas")) : link("/?inicio=1", { class: "button" }, t("Buscar otra")));
 
 const trainPath = (d, context) => `/tren/${encodeURIComponent(d.tripId)}?${new URLSearchParams({ fecha: d.serviceDate, parada: d.stopSequence, volver: context })}`;
 
@@ -105,17 +105,17 @@ function departureRows(list, context, stationId) {
 }
 
 function emptyText(status, date) {
-  return status === "out_of_coverage" ? `No hay horarios publicados para el ${longDate(date)}.` : "No quedan salidas programadas para ese día.";
+  return status === "out_of_coverage" ? t("No hay horarios publicados para el {fecha}.", { fecha: longDate(date) }) : t("No quedan salidas programadas para ese día.");
 }
 
-const savedNotice = (savedAt) => savedAt && h("p", { class: "notice", role: "status" }, `Sin conexión: datos guardados, consultados el ${stamp(savedAt)}.`);
+const savedNotice = (savedAt) => savedAt && h("p", { class: "notice", role: "status" }, t("Sin conexión: datos guardados, consultados el {fecha}.", { fecha: stamp(savedAt) }));
 
 /** Rellena las vías que se conozcan ahora en las filas ya pintadas. */
 async function paintPlatforms(container, stationId) {
   const platforms = await fetchPlatforms(stationId);
   for (const el of container.querySelectorAll(".via")) {
     const p = el.dataset.confirmed ? el.dataset.planned : platformOf(platforms, { tripId: el.dataset.trip, time: el.dataset.time }) ?? el.dataset.planned;
-    el.textContent = !p ? "" : el.classList.contains("bare") ? p : `Vía ${p}`;
+    el.textContent = !p ? "" : el.classList.contains("bare") ? p : t("Vía {via}", { via: p });
   }
 }
 
@@ -126,7 +126,7 @@ function stationRow(s, km) {
   return h("li", { class: "row" }, link(`/panel/${encodeURIComponent(s.id)}`, { class: "station" },
     h("span", { class: "name" }, s.name),
     h("span", { class: "dim by" }, icon(modeIcon(s.id)), h("span", {}, km === undefined ? s.operator : `${s.operator} · ${km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`}`),
-      feedKind(s.id) ? h("span", { class: "rt" }, icon("radio"), "Tiempo real") : null),
+      feedKind(s.id) ? h("span", { class: "rt" }, icon("radio"), t("Tiempo real")) : null),
     lines.length ? h("span", { class: "lines" }, lines.map(([line, color]) => badge(line, color))) : null));
 }
 
@@ -136,34 +136,37 @@ const heading = (text) => h("h2", { class: "section" }, text);
 function about() {
   const out = (href, text) => h("a", { href, rel: "noopener" }, text);
   app.replaceChildren(h("div", { class: "acerca" },
-    h("h1", {}, "Acerca de Railboard"),
-    h("p", {}, "Horarios de tren, metro y tranvía en el móvil, con tiempo real donde lo hay."),
-    heading("Proyecto educativo"),
-    h("p", {}, "No es oficial ni tiene relación con Renfe, Adif ni ningún otro operador. Para decidir un viaje, confirma en sus canales."),
-    heading("Datos"),
-    h("p", {}, "Los horarios son los que publica cada operador. El tiempo real de Renfe llega de sus datos abiertos y de los paneles de Adif, y el de Metrovalencia, de su web. El detalle está en «Fuentes y licencias», al pie."),
-    heading("Privacidad"),
-    h("p", {}, "Tus estaciones guardadas y recientes se quedan en este móvil, y la ubicación de «cerca de mí» no sale de él."),
-    h("p", {}, "Al mirar una estación de Renfe, tu navegador se conecta directamente con Adif, que ve tu dirección IP. El servidor de Railboard guarda registros de acceso habituales."),
-    heading("Autor"),
+    h("h1", {}, t("Acerca de Railboard Departures")),
+    h("label", { class: "language" }, h("span", {}, t("Idioma")),
+      h("select", { onchange: (e) => { setLang(e.target.value); paintStatic(); route(); } },
+        Object.entries(LANGS).map(([code, name]) => h("option", { value: code, lang: code === "va" ? "ca" : code, selected: code === getLang() }, name)))),
+    h("p", {}, t("Horarios de tren, metro y tranvía en el móvil, con tiempo real donde lo hay.")),
+    heading(t("Proyecto educativo")),
+    h("p", {}, t("No es oficial ni tiene relación con Renfe, Adif ni ningún otro operador. Para decidir un viaje, confirma en sus canales.")),
+    heading(t("Datos")),
+    h("p", {}, t("Los horarios son los que publica cada operador. El tiempo real de Renfe llega de sus datos abiertos y de los paneles de Adif, y el de Metrovalencia, de su web. El detalle está en «Fuentes y licencias», al pie.")),
+    heading(t("Privacidad")),
+    h("p", {}, t("Tus estaciones guardadas y recientes se quedan en este móvil, y la ubicación de «cerca de mí» no sale de él.")),
+    h("p", {}, t("Al mirar una estación de Renfe, tu navegador se conecta directamente con Adif, que ve tu dirección IP. El servidor de Railboard Departures guarda registros de acceso habituales.")),
+    heading(t("Autor")),
     h("p", {}, "Andrés Martínez Soto · ", out("https://www.andresmartinezsoto.eu", "andresmartinezsoto.eu")),
-    h("p", {}, "Código abierto con licencia MIT en ", out("https://github.com/andreums/railboard-departures", "GitHub"), ".")));
+    h("p", {}, t("Código abierto con licencia MIT en"), " ", out("https://github.com/andreums/railboard-departures", "GitHub"), ".")));
 }
 
 /** Botón y resultados de «cerca de mí». La ubicación no sale del móvil. */
 function nearby() {
   const out = h("div");
   const button = h("button", { class: "wide", onclick: () => {
-    if (!navigator.geolocation) return out.replaceChildren(h("p", { class: "notice" }, "Este navegador no da la ubicación."));
+    if (!navigator.geolocation) return out.replaceChildren(h("p", { class: "notice" }, t("Este navegador no da la ubicación.")));
     out.replaceChildren(loading());
     navigator.geolocation.getCurrentPosition(async ({ coords }) => {
       try {
         const found = nearest(await stationList(), { lat: coords.latitude, lon: coords.longitude });
         out.replaceChildren(h("ul", { class: "plain" }, found.map((f) => stationRow(f.station, f.km))));
-      } catch { out.replaceChildren(h("p", { class: "notice" }, "No se han podido cargar las estaciones.")); }
-    }, () => out.replaceChildren(h("p", { class: "notice" }, "No se ha podido saber dónde estás. Revisa el permiso de ubicación.")),
+      } catch { out.replaceChildren(h("p", { class: "notice" }, t("No se han podido cargar las estaciones."))); }
+    }, () => out.replaceChildren(h("p", { class: "notice" }, t("No se ha podido saber dónde estás. Revisa el permiso de ubicación."))),
     { maximumAge: 60000, timeout: 10000 });
-  } }, icon("pin"), "Estaciones cerca de mí");
+  } }, icon("pin"), t("Estaciones cerca de mí"));
   return [button, out];
 }
 
@@ -171,12 +174,12 @@ function home() {
   const favs = favorites(), last = recent().filter((r) => !favs.some((f) => f.id === r.id));
   if (location.pathname === "/" && !location.search && favs.length === 1) return go(`/panel/${encodeURIComponent(favs[0].id)}`, true);
   app.replaceChildren(
-    link("/buscar", { class: "searchbox" }, icon("search"), "¿Desde qué estación sales?"),
+    link("/buscar", { class: "searchbox" }, icon("search"), t("¿Desde qué estación sales?")),
     ...nearby(),
     installButton(),
-    ...(favs.length ? [heading("Guardadas"), ...favs.map(favoriteBlock)] : []),
-    ...(last.length ? [heading("Recientes"), h("ul", { class: "plain" }, last.map((s) => stationRow(s)))] : []),
-    ...(favs.length || last.length ? [] : [h("p", { class: "dim hint" }, "Las estaciones que mires aparecerán aquí. Con la estrella de una estación la tendrás siempre a mano, con sus próximos trenes.")]));
+    ...(favs.length ? [heading(t("Guardadas")), ...favs.map(favoriteBlock)] : []),
+    ...(last.length ? [heading(t("Recientes")), h("ul", { class: "plain" }, last.map((s) => stationRow(s)))] : []),
+    ...(favs.length || last.length ? [] : [h("p", { class: "dim hint" }, t("Las estaciones que mires aparecerán aquí. Con la estrella de una estación la tendrás siempre a mano, con sus próximos trenes."))]));
   stationList().catch(() => {}); // deja el buscador listo
 }
 
@@ -193,17 +196,17 @@ function finder(params) {
     try {
       const found = search(await stationList(), q);
       if (n !== render || q !== input.value.trim()) return;
-      status.textContent = found.length ? "" : "Ninguna estación coincide.";
+      status.textContent = found.length ? "" : t("Ninguna estación coincide.");
       results.replaceChildren(...found.map((s) => stationRow(s)));
     } catch (e) {
-      status.textContent = e.message === "no_data" ? "Todavía no hay horarios importados en el servidor." : "No se han podido cargar las estaciones. Revisa la conexión.";
+      status.textContent = e.message === "no_data" ? t("Todavía no hay horarios importados en el servidor.") : t("No se han podido cargar las estaciones. Revisa la conexión.");
     }
   }
-  const input = h("input", { type: "search", "aria-label": "Buscar estación", placeholder: "Buscar estación", autocomplete: "off", enterkeyhint: "search",
+  const input = h("input", { type: "search", "aria-label": t("Buscar estación"), placeholder: t("Buscar estación"), autocomplete: "off", enterkeyhint: "search",
     value: params.get("q") ?? "", oninput: update,
     onkeydown: (e) => { if (e.key === "Enter") results.querySelector("a")?.click(); } });
   const last = recent();
-  before.append(...nearby(), ...(last.length ? [heading("Recientes"), h("ul", { class: "plain" }, last.map((s) => stationRow(s)))] : []));
+  before.append(...nearby(), ...(last.length ? [heading(t("Recientes")), h("ul", { class: "plain" }, last.map((s) => stationRow(s)))] : []));
   app.replaceChildren(h("div", { class: "find" }, input), status, results, before);
   input.focus();
   update();
@@ -234,7 +237,7 @@ function favoriteBlock(fav) {
     }
   }
   load();
-  return h("section", { class: "block" }, h("div", { class: "head" }, h("h2", {}, fav.name), link(href, { class: "button" }, "Abrir panel")), body);
+  return h("section", { class: "block" }, h("div", { class: "head" }, h("h2", {}, fav.name), link(href, { class: "button" }, t("Abrir panel"))), body);
 }
 
 function station(id, params) {
@@ -250,20 +253,20 @@ function station(id, params) {
   const change = () => { if (day.value && hour.value) go(`${location.pathname}?${new URLSearchParams({ dia: day.value, hora: hour.value })}`, true); };
   day.addEventListener("change", change);
   hour.addEventListener("change", change);
-  const title = h("h1", {}, "Estación");
+  const title = h("h1", {}, t("Estación"));
   const save = h("button", { class: "iconic", hidden: true });
   const body = h("div", {}, loading());
   const list = h("div"), chips = h("div", { class: "chips" });
   let departures = [], line = "";
-  const where = h("input", { type: "search", class: "where-to", "aria-label": "Filtrar por destino o parada", placeholder: "¿A dónde vas?", autocomplete: "off", hidden: true,
+  const where = h("input", { type: "search", class: "where-to", "aria-label": t("Filtrar por destino o parada"), placeholder: t("¿A dónde vas?"), autocomplete: "off", hidden: true,
     oninput: () => filter() });
   function filter() {
     const shown = goingTo(departures, where.value, line);
-    list.replaceChildren(shown.length ? departureRows(shown, here, id) : h("p", { class: "notice" }, "Ningún tren de los que quedan pasa por ahí."));
+    list.replaceChildren(shown.length ? departureRows(shown, here, id) : h("p", { class: "notice" }, t("Ningún tren de los que quedan pasa por ahí.")));
     paintPlatforms(list, id);
   }
   app.replaceChildren(h("div", { class: "head" }, title, save),
-    h("div", { class: "when" }, day, hour, chosen ? link(location.pathname, { class: "button" }, icon("clock"), "Ahora") : null), where, chips, body);
+    h("div", { class: "when" }, day, hour, chosen ? link(location.pathname, { class: "button" }, icon("clock"), t("Ahora")) : null), where, chips, body);
 
   /** `quiet` refresca sin vaciar la pantalla. */
   async function load(quiet) {
@@ -275,7 +278,7 @@ function station(id, params) {
       const paint = () => {
         const on = isFavorite(id);
         save.replaceChildren(icon("star"));
-        save.setAttribute("aria-label", on ? "Quitar de guardadas" : "Guardar estación");
+        save.setAttribute("aria-label", on ? t("Quitar de guardadas") : t("Guardar estación"));
         save.setAttribute("aria-pressed", on);
       };
       remember(id);
@@ -356,7 +359,7 @@ function train(id, params) {
     const where = body.querySelector(".where");
     const late = Math.round(delay / 60);
     if (where) {
-      where.textContent = cancelled ? "Tren suprimido" : `${progressText(stops, p, clock)}${late >= 2 ? ` · ${late} min de retraso` : ""}`;
+      where.textContent = cancelled ? t("Tren suprimido") : `${progressText(stops, p, clock)}${late >= 2 ? ` · ${t("{min} min de retraso", { min: late })}` : ""}`;
       where.classList.toggle("late", cancelled || late >= 2);
     }
     body.querySelectorAll(".stop").forEach((el, i) => {
@@ -369,30 +372,30 @@ function train(id, params) {
   async function load() {
     body.replaceChildren(loading());
     try {
-      const t = await api(`/api/trips/${encodeURIComponent(id)}?serviceDate=${date}`);
+      const trip = await api(`/api/trips/${encodeURIComponent(id)}?serviceDate=${date}`);
       if (n !== render) return;
       body.replaceChildren(
-        h("h1", { class: "journey" }, badge(t.line, t.color), h("span", {}, t.origin, " ", icon("arrow-right"), h("span", { class: "sr" }, " a "), " ", t.destination)),
+        h("h1", { class: "journey" }, badge(trip.line, trip.color), h("span", {}, trip.origin, " ", icon("arrow-right"), h("span", { class: "sr" }, " a "), " ", trip.destination)),
         feedBadge(feedState(feedKind(id) === "delays" ? "delays" : null)),
-        h("p", { class: "dim" }, `${t.operator} · servicio del ${longDate(t.serviceDate)}`),
+        h("p", { class: "dim" }, `${trip.operator} · ${t("servicio del {fecha}", { fecha: longDate(trip.serviceDate) })}`),
         h("p", { class: "where", role: "status" }),
-        h("ol", { class: "timeline", style: `--route:${t.color}` }, t.stops.map((s) => h("li", { class: `stop${s.sequence === selected ? " selected" : ""}`, "aria-current": s.sequence === selected ? "true" : null },
+        h("ol", { class: "timeline", style: `--route:${trip.color}` }, trip.stops.map((s) => h("li", { class: `stop${s.sequence === selected ? " selected" : ""}`, "aria-current": s.sequence === selected ? "true" : null },
           link(`/panel/${encodeURIComponent(s.stationId)}`, {},
             h("span", { class: "time" }, s.departure || s.arrival ? clock(s.departure ?? s.arrival) : "—"),
             h("span", { class: "rail", "aria-hidden": "true" }, icon("train-front")),
             h("span", {}, s.name),
             s.sequence === selected
-              ? h("span", { class: "via", "data-trip": t.tripId, "data-time": s.departure ?? s.arrival, "data-planned": s.platform }, s.platform ? `Vía ${s.platform}` : "")
-              : h("span", { class: "dim" }, s.platform ? `Vía ${s.platform}` : ""))))));
-      stops = t.stops;
+              ? h("span", { class: "via", "data-trip": trip.tripId, "data-time": s.departure ?? s.arrival, "data-planned": s.platform }, s.platform ? t("Vía {via}", { via: s.platform }) : "")
+              : h("span", { class: "dim" }, s.platform ? t("Vía {via}", { via: s.platform }) : ""))))));
+      stops = trip.stops;
       follow();
-      const here = t.stops.find((s) => s.sequence === selected);
+      const here = trip.stops.find((s) => s.sequence === selected);
       if (here) paintPlatforms(body, here.stationId);
       body.querySelector(".selected")?.scrollIntoView({ block: "center" });
     } catch (e) {
       if (n !== render) return;
       body.replaceChildren(e.code === "trip_not_found"
-        ? h("div", { class: "notice" }, h("p", {}, "Este tren ya no está disponible."), link(back, { class: "button" }, "Volver a los horarios"))
+        ? h("div", { class: "notice" }, h("p", {}, t("Este tren ya no está disponible.")), link(back, { class: "button" }, t("Volver a los horarios")))
         : failure(errorText(e), load));
     }
   }
@@ -407,24 +410,24 @@ function adifTrain(number, stationId, back, body) {
   async function load() {
     const [trains, stations] = await Promise.all([fetchStation(stationId), stationList().catch(() => [])]);
     if (n !== render) return;
-    const t = trains?.[number];
-    if (!t?.route) {
+    const train = trains?.[number];
+    if (!train?.route) {
       return body.replaceChildren(h("div", { class: "notice" },
-        h("p", {}, trains ? "Este tren ya no está en el panel de Adif." : "El panel de Adif no responde."),
-        link(back, { class: "button" }, "Volver a los horarios")));
+        h("p", {}, trains ? t("Este tren ya no está en el panel de Adif.") : t("El panel de Adif no responde.")),
+        link(back, { class: "button" }, t("Volver a los horarios"))));
     }
     const known = new Map(stations.map((s) => [s.id, s.name]));
     const idOf = (code) => [`renfe:${code}`, `renfeld:${code}`].find((key) => known.has(key));
-    const here = known.get(stationId) ?? "Esta estación";
-    const stops = [{ name: here, id: stationId, time: t.time }, ...t.route.map((s) => ({ ...s, id: idOf(s.code) }))];
-    const late = Math.round(t.delay / 60);
+    const here = known.get(stationId) ?? t("Esta estación");
+    const stops = [{ name: here, id: stationId, time: train.time }, ...train.route.map((s) => ({ ...s, id: idOf(s.code) }))];
+    const late = Math.round(train.delay / 60);
     body.replaceChildren(
-      h("h1", { class: "journey" }, badge(t.line, t.color), h("span", {}, here, " ", icon("arrow-right"), h("span", { class: "sr" }, " a "), " ", t.to)),
-      h("p", { class: "dim" }, `Tren ${number} · recorrido y horas según Adif`),
-      h("p", { class: `where${t.cancelled || late >= 2 ? " late" : ""}`, role: "status" }, t.cancelled ? "Tren suprimido" : late >= 2 ? `${late} min de retraso` : ""),
-      h("ol", { class: "timeline", style: `--route:${t.color ?? "var(--line)"}` }, stops.map((s, i) => {
+      h("h1", { class: "journey" }, badge(train.line, train.color), h("span", {}, here, " ", icon("arrow-right"), h("span", { class: "sr" }, " a "), " ", train.to)),
+      h("p", { class: "dim" }, t("Tren {numero} · recorrido y horas según Adif", { numero: number })),
+      h("p", { class: `where${train.cancelled || late >= 2 ? " late" : ""}`, role: "status" }, train.cancelled ? t("Tren suprimido") : late >= 2 ? t("{min} min de retraso", { min: late }) : ""),
+      h("ol", { class: "timeline", style: `--route:${train.color ?? "var(--line)"}` }, stops.map((s, i) => {
         const content = [h("span", { class: "time" }, s.time ? clock(s.time) : "—"), h("span", { class: "rail", "aria-hidden": "true" }), h("span", {}, s.name),
-          h("span", { class: i ? "dim" : "via" }, !i && t.platform ? `Vía ${t.platform}` : "")];
+          h("span", { class: i ? "dim" : "via" }, !i && train.platform ? t("Vía {via}", { via: train.platform }) : "")];
         return h("li", { class: `stop${i ? "" : " selected"}` }, s.id ? link(`/panel/${encodeURIComponent(s.id)}`, {}, ...content) : h("div", {}, ...content));
       })));
   }
@@ -440,17 +443,17 @@ const alertsPath = (stationId) => `/avisos/${encodeURIComponent(stationId)}`;
 function alertsScreen(id) {
   const n = render;
   const body = h("div", {}, loading());
-  app.replaceChildren(h("div", { class: "head" }, h("h1", {}, "Avisos")), body);
+  app.replaceChildren(h("div", { class: "head" }, h("h1", {}, t("Avisos"))), body);
   async function load() {
     body.replaceChildren(loading());
     const [alerts, stations] = await Promise.all([fetchAlerts(id), stationList().catch(() => [])]);
     if (n !== render) return;
-    if (!alerts) return body.replaceChildren(failure("No se han podido consultar los avisos de Renfe.", load));
+    if (!alerts) return body.replaceChildren(failure(t("No se han podido consultar los avisos de Renfe."), load));
     body.replaceChildren(
-      h("p", { class: "dim" }, `${stations.find((s) => s.id === id)?.name ?? "Esta estación"} · publicados por Renfe`),
+      h("p", { class: "dim" }, `${stations.find((s) => s.id === id)?.name ?? t("Esta estación")} · ${t("publicados por Renfe")}`),
       alerts.length
-        ? h("ul", { class: "notices" }, alerts.map((a) => h("li", {}, h("strong", {}, a.lines.length ? a.lines.join(", ") : "En la estación"), h("p", {}, a.text))))
-        : h("p", { class: "notice" }, "Renfe no publica ahora ningún aviso para esta estación."));
+        ? h("ul", { class: "notices" }, alerts.map((a) => h("li", {}, h("strong", {}, a.lines.length ? a.lines.join(", ") : t("En la estación")), h("p", { lang: "es" }, a.text))))
+        : h("p", { class: "notice" }, t("Renfe no publica ahora ningún aviso para esta estación.")));
   }
   load();
 }
@@ -458,7 +461,7 @@ function alertsScreen(id) {
 function panel(id) {
   const host = h("div", { class: "board" });
   const full = document.documentElement.requestFullscreen &&
-    h("button", { onclick: () => document.documentElement.requestFullscreen().catch(() => {}) }, icon("maximize"), "Completa");
+    h("button", { onclick: () => document.documentElement.requestFullscreen().catch(() => {}) }, icon("maximize"), t("Completa"));
   // TFT por defecto; el Solari se recuerda si se elige.
   const STYLES = { tft: "TFT", solari: "Solari" }, names = Object.keys(STYLES);
   let style = "tft";
@@ -468,12 +471,12 @@ function panel(id) {
     try { localStorage.setItem("panel", following); } catch { return; }
     route();
   } }, icon("repeat"), STYLES[following]);
-  other.setAttribute("aria-label", `Ver panel ${STYLES[following]}`);
+  other.setAttribute("aria-label", t("Ver panel {estilo}", { estilo: STYLES[following] }));
   // Solo aparece si hay avisos.
-  const notices = link(alertsPath(id), { class: "button", hidden: true }, icon("alert"), "Avisos");
+  const notices = link(alertsPath(id), { class: "button", hidden: true }, icon("alert"), t("Avisos"));
   app.replaceChildren(h("div", { class: "panel" },
-    h("div", { class: "tools" }, link("/?inicio=1", { class: "button", "data-back": "" }, icon("arrow-left"), "Salir"),
-      link(`/estacion/${encodeURIComponent(id)}`, { class: "button" }, icon("clock"), "Horario"), notices, other, full || null),
+    h("div", { class: "tools" }, link("/?inicio=1", { class: "button", "data-back": "" }, icon("arrow-left"), t("Salir")),
+      link(`/estacion/${encodeURIComponent(id)}`, { class: "button" }, icon("clock"), t("Horario")), notices, other, full || null),
     host));
   async function count() {
     const found = await fetchAlerts(id);
@@ -481,7 +484,7 @@ function panel(id) {
     notices.querySelector(".count")?.remove();
     notices.hidden = !found.length;
     if (found.length) notices.append(counter(found.length));
-    notices.setAttribute("aria-label", `Avisos: ${found.length}`);
+    notices.setAttribute("aria-label", t("Avisos: {n}", { n: found.length }));
   }
   count();
   const counting = setInterval(() => { if (!document.hidden) count(); }, 300000);
@@ -524,20 +527,20 @@ function paintTabs() {
   const tab = (href, name, text, active) => link(href, { "aria-current": active ? "page" : null }, icon(name), h("span", {}, text));
   const tabs = document.querySelector("#tabs");
   tabs.replaceChildren(...[
-    tab("/?inicio=1", "house", "Inicio", path === "/"),
-    tab("/buscar", "search", "Buscar", path === "/buscar"),
-    last ? tab(`/panel/${encodeURIComponent(last)}`, "monitor", "Panel", path.startsWith("/panel/")) : null,
-    tab("/acerca", "info", "Acerca de", path === "/acerca"),
+    tab("/?inicio=1", "house", t("Inicio"), path === "/"),
+    tab("/buscar", "search", t("Buscar"), path === "/buscar"),
+    last ? tab(`/panel/${encodeURIComponent(last)}`, "monitor", t("Panel"), path.startsWith("/panel/")) : null,
+    tab("/acerca", "info", t("Acerca de"), path === "/acerca"),
   ].filter(Boolean));
   const station = last;
   if (!station) return;
   fetchAlerts(station).then((alerts) => {
     // Puede haberse repintado mientras llegaban.
     if (!alerts?.length || tabs.querySelector(".alerts-tab") || localStorage.getItem(LAST) !== station) return;
-    const item = tab(alertsPath(station), "alert", "Avisos", location.pathname.startsWith("/avisos/"));
+    const item = tab(alertsPath(station), "alert", t("Avisos"), location.pathname.startsWith("/avisos/"));
     item.classList.add("alerts-tab");
     item.append(counter(alerts.length));
-    item.setAttribute("aria-label", `Avisos: ${alerts.length}`);
+    item.setAttribute("aria-label", t("Avisos: {n}", { n: alerts.length }));
     tabs.lastElementChild.before(item);
   });
 }
@@ -592,22 +595,44 @@ document.querySelector("#back").append(icon("arrow-left"));
 // CC BY pide citar la fuente: se añade la de cada operador que esté cargado.
 const source = (href, text) => h("a", { href, rel: "noopener" }, text);
 const BY = () => source("https://creativecommons.org/licenses/by/4.0/", "CC BY 4.0");
-const day = (iso) => (iso ? iso.split("-").reverse().join("-") : "sin fecha");
+const day = (iso) => (iso ? iso.split("-").reverse().join("-") : t("sin fecha"));
 const FGV = () => source("https://www.fgv.es/transparencia/#open-data", "Open Data de FGV");
 const CREDITS = {
-  metrovalencia: (date) => ["Metrovalencia: ", FGV(), ", datos actualizados el ", day(date), ". Llegadas en directo: ", source("https://www.metrovalencia.es", "metrovalencia.es"), "."],
-  tramalacant: (date) => ["TRAM d'Alacant: ", FGV(), ", datos actualizados el ", day(date), "."],
+  metrovalencia: (date) => ["Metrovalencia: ", FGV(), `, ${t("datos actualizados el")} `, day(date), `. ${t("Llegadas en directo:")} `, source("https://www.metrovalencia.es", "metrovalencia.es"), "."],
+  tramalacant: (date) => ["TRAM d'Alacant: ", FGV(), `, ${t("datos actualizados el")} `, day(date), "."],
   fgc: () => ["Ferrocarrils de la Generalitat de Catalunya (FGC), ", BY(), "."],
-  euskotren: () => ["Euskotren: Open Data Euskadi (Moveuskadi), ", BY(), ", actualizado a diario."],
-  metrobilbao: () => ["Metro Bilbao: Open Data Euskadi (Moveuskadi), ", BY(), ", actualizado a diario."],
-  metroligero: () => ["Metro Ligero: datos del CRTM (versión del 10-12-2026), compartidos bajo su ", source("https://www.crtm.es/licencia-de-uso", "licencia de uso"), "."],
+  euskotren: () => ["Euskotren: Open Data Euskadi (Moveuskadi), ", BY(), `, ${t("actualizado a diario")}.`],
+  metrobilbao: () => ["Metro Bilbao: Open Data Euskadi (Moveuskadi), ", BY(), `, ${t("actualizado a diario")}.`],
+  metroligero: () => [`Metro Ligero: ${t("datos del CRTM (versión del 10-12-2026), compartidos bajo su")} `, source("https://www.crtm.es/licencia-de-uso", t("licencia de uso")), "."],
   metrolisboa: () => ["Metropolitano de Lisboa, dados.gov.pt, ", BY(), "."],
-  sncf: () => ["SNCF Voyageurs, en ", source("https://transport.data.gouv.fr/datasets/horaires-sncf", "transport.data.gouv.fr"), ", licencia ", source("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL"), ", actualizado a diario."],
+  sncf: () => [`SNCF Voyageurs, ${t("en")} `, source("https://transport.data.gouv.fr/datasets/horaires-sncf", "transport.data.gouv.fr"), `, ${t("licencia")} `, source("https://opendatacommons.org/licenses/odbl/1-0/", "ODbL"), `, ${t("actualizado a diario")}.`],
 };
+let loaded = null;
+function paintCredits() {
+  if (!loaded) return;
+  const { sources, updated = {} } = loaded;
+  document.querySelector("#credits").replaceChildren(...sources.filter((s) => CREDITS[s]).map((s) => h("p", {}, CREDITS[s](updated[s]))));
+  // El CRTM pide que se vea sin desplegar nada.
+  document.querySelector("#powered").replaceChildren(...(sources.includes("metroligero") ? [" ", source("https://www.crtm.es", "Powered by CRTM")] : []));
+}
+
+/** Lo que está fuera de las pantallas: pie, cabecera, barra y la palabra «Vía» que pone el CSS. */
+function paintStatic() {
+  document.documentElement.lang = getLang() === "va" ? "ca-valencia" : getLang();
+  document.documentElement.style.setProperty("--via-label", JSON.stringify(t("Vía")));
+  document.querySelector("#back").setAttribute("aria-label", t("Volver"));
+  document.querySelector("#tabs").setAttribute("aria-label", t("Principal"));
+  const part = (id) => document.querySelector(`#${id}`);
+  part("foot-about").textContent = t("Proyecto educativo y no oficial, sin relación con ningún operador. Para viajar, confirma en los canales del operador.");
+  part("foot-sources").textContent = t("Fuentes y licencias");
+  part("foot-renfe").replaceChildren(`${t("Renfe (horarios, retrasos, supresiones y vías):")} `, source("https://data.renfe.com/dataset/horarios-cercanias", "Renfe Data"), ", ", BY(), ".");
+  part("foot-adif").replaceChildren(`${t("Vías y retrasos en las estaciones de Renfe:")} `, source("https://www.adif.es", "Adif"),
+    t(", de sus paneles de información al viajero. Tu navegador se conecta directamente con Adif al mirar una estación de Renfe."));
+  part("foot-code").replaceChildren(`${t("Panel de paletas derivado de")} `, source("https://github.com/oierlauzi/destinoteca", "destinoteca"), ` (MIT). ${t("Iconos de")} `,
+    source("https://lucide.dev", "Lucide"), " (ISC). ", source("https://github.com/andreums/railboard-departures", t("Código en GitHub")), ".");
+  paintCredits();
+}
+paintStatic();
 fetch("/api/sources").then((r) => r.json())
-  .then(({ sources, updated = {} }) => {
-    document.querySelector("#credits").replaceChildren(...sources.filter((s) => CREDITS[s]).map((s) => h("p", {}, CREDITS[s](updated[s]))));
-    // El CRTM pide que se vea sin desplegar nada.
-    document.querySelector("#powered").replaceChildren(...(sources.includes("metroligero") ? [" ", source("https://www.crtm.es", "Powered by CRTM")] : []));
-  })
+  .then((body) => { loaded = body; paintCredits(); })
   .catch(() => {});

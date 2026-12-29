@@ -32,6 +32,8 @@ import { liveAlerts, parseAlerts } from "../src/alerts.ts";
 import { health } from "../src/health.ts";
 import { nextImport } from "../src/schedule.ts";
 
+import { DICTIONARIES, LANGS, longDate, setLang, t } from "../web/i18n.js";
+
 const FIXTURE = fileURLToPath(new URL("./fixtures/gtfs", import.meta.url));
 const NOW = Date.parse("2026-12-28T10:00:00+01:00");
 const OPTS = { source: "renfe", operator: "Renfe Cercanías", now: NOW };
@@ -413,4 +415,25 @@ test("estado: falla lo caducado o sin importar, y lo de dirección fija solo avi
   assert.equal(nextImport(db, ["fgc"], 24, NOW, ["fgc"]), 0);
   assert.equal(nextImport(db, ["renfe"], 24, NOW + 3600000), 23 * 3600000);
   assert.equal(nextImport(db, ["renfe", "fgc"], 24, NOW), 0);
+});
+
+test("idiomas: todos tienen cada texto de la interfaz, con sus mismos huecos", () => {
+  const web = new URL("../web/", import.meta.url);
+  const used = readdirSync(web).filter((f) => f.endsWith(".js") && f !== "i18n.js")
+    .flatMap((f) => [...readFileSync(new URL(f, web), "utf8").matchAll(/\b[tk]\("((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]));
+  const keys = [...new Set([...used, ...Object.keys(DICTIONARIES.ca), "salida", "tren", "destino", "vía"])];
+  assert.ok(used.length > 80);
+  const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join();
+  for (const lang of Object.keys(LANGS).filter((l) => l !== "es") as (keyof typeof DICTIONARIES)[]) {
+    for (const key of keys) {
+      assert.ok(DICTIONARIES[lang][key], `${lang}: falta «${key}»`);
+      assert.equal(holes(DICTIONARIES[lang][key]), holes(key), `${lang}: ${key}`);
+    }
+  }
+  assert.equal(t("Salidas"), "Salidas");
+  setLang("eu");
+  assert.equal(t("Vía {via}", { via: 3 }), "3. bidea");
+  assert.equal(longDate("2026-12-29"), "asteartea, abenduak 29");
+  setLang("es");
+  assert.equal(longDate("2026-12-29"), "martes, 29 de diciembre");
 });

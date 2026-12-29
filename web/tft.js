@@ -1,6 +1,7 @@
 /** Panel a pantalla completa con el aspecto de los monitores actuales de ADIF. Sin logotipos. */
 import { refreshRows, rowContent } from "./rows.js";
 import { feedBadge } from "./status.js";
+import { t } from "./i18n.js";
 
 const el = (tag, cls, ...children) => {
   const node = document.createElement(tag);
@@ -12,7 +13,7 @@ const el = (tag, cls, ...children) => {
 export function mountTft(host, { pick, zone = "Europe/Madrid" }) {
   let drawn = "", badged = "";
   const where = el("div", "tft-where"), clock = el("div", "tft-clock"), note = el("div", "tft-note"), feed = el("div", "tft-feed"), rows = el("div", "tft-rows");
-  host.replaceChildren(el("div", "tft", el("div", "tft-head", el("h1", "", "Salidas"), where, clock), feed, note, rows));
+  host.replaceChildren(el("div", "tft", el("div", "tft-head", el("h1", "", t("Salidas")), where, clock), feed, note, rows));
   note.hidden = true;
 
   function tick() {

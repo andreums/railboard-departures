@@ -7,6 +7,7 @@ import { fetchArrivals, fetchDelays, mergeArrivals, withDelays, withStation, adi
 import { fetchStation } from "./adif.js";
 import { mountSolari } from "./solari/board.js";
 import { feedBadge, feedKind, feedState } from "./status.js";
+import { t } from "./i18n.js";
 
 export function mountPanel(host, { id, load, today, addDay, stamp, pick, seen, style = "tft" }) {
   // El Solari no tiene cabecera: el estado del tiempo real va en una franja encima.
@@ -26,11 +27,11 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, seen, s
     const known = list.map((d) => ({ ...d, platform: d.confirmed ? d.platform : platformOf(platforms, d) ?? d.platform }));
     // El Solari enseña la hora prevista; el TFT mantiene la programada y dice cuánto se retrasa.
     const ordered = [...known].sort((a, b) => Date.parse(a.expected ?? a.time) - Date.parse(b.expected ?? b.time));
-    const shown = ordered.map((d) => (d.cancelled ? { ...d, destination: `SUPRIMIDO ${d.destination}` } : d.expected ? { ...d, time: d.expected } : d));
+    const shown = ordered.map((d) => (d.cancelled ? { ...d, destination: t("SUPRIMIDO {destino}", { destino: d.destination }) } : d.expected ? { ...d, time: d.expected } : d));
     // El monitor solo avisa de lo anómalo; lo de siempre va en la cabecera.
-    const warning = failed ? "Sin conexión" : !days.length ? "Cargando…"
-      : !list.length ? (days[0].status === "out_of_coverage" ? "Sin horario publicado" : "No quedan salidas")
-      : savedAt ? `Sin conexión: datos guardados del ${stamp(savedAt)}` : "";
+    const warning = failed ? t("Sin conexión") : !days.length ? t("Cargando…")
+      : !list.length ? (days[0].status === "out_of_coverage" ? t("Sin horario publicado") : t("No quedan salidas"))
+      : savedAt ? t("Sin conexión: datos guardados del {fecha}", { fecha: stamp(savedAt) }) : "";
     const state = feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt), adif });
     if (solari && `${state} ${checked}` !== badged) { badged = `${state} ${checked}`; strip.replaceChildren(feedBadge(state, checked)); }
     board.setFrame({ list: solari ? shown : known, station, warning, state, checked });

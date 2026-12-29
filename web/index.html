@@ -4,22 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d1f42">
-  <title>Railboard</title>
+  <title>Railboard Departures</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon-192.png">
   <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <header><a id="back" class="back" href="/?inicio=1" data-nav data-back aria-label="Volver" hidden></a><a href="/?inicio=1" data-nav>Railboard</a></header>
+  <script src="/splash.js"></script>
+  <header><a id="back" class="back" href="/?inicio=1" data-nav data-back aria-label="Volver" hidden></a><a href="/?inicio=1" data-nav>Railboard Departures</a></header>
   <main id="app"></main>
   <footer>
-    <p class="about">Proyecto educativo y no oficial, sin relación con ningún operador. Para viajar, confirma en los canales del operador.</p>
-    <details><summary>Fuentes y licencias</summary>
-      <p>Renfe (horarios, retrasos, supresiones y vías): <a href="https://data.renfe.com/dataset/horarios-cercanias" rel="noopener">Renfe Data</a>, <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>.</p>
-      <p>Vías y retrasos en las estaciones de Renfe: <a href="https://www.adif.es" rel="noopener">Adif</a>, de sus paneles de información al viajero. Tu navegador se conecta directamente con Adif al mirar una estación de Renfe.</p>
+    <p class="about" id="foot-about"></p>
+    <details><summary id="foot-sources"></summary>
+      <p id="foot-renfe"></p>
+      <p id="foot-adif"></p>
       <div id="credits"></div>
-      <p>Panel de paletas derivado de <a href="https://github.com/oierlauzi/destinoteca" rel="noopener">destinoteca</a> (MIT). Iconos de <a href="https://lucide.dev" rel="noopener">Lucide</a> (ISC). <a href="https://github.com/andreums/railboard-departures" rel="noopener">Código en GitHub</a>.</p>
+      <p id="foot-code"></p>
     </details><span id="powered"></span>
   </footer>
   <nav id="tabs" aria-label="Principal"></nav>

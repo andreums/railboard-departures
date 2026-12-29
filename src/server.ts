@@ -23,7 +23,7 @@ const check = () => health(db, {
   ...(ARRIVALS_URL && ENABLED.includes("metrovalencia") ? { arrivals: async () => { const id = probe(); return !id || (await arrivals(id)) !== null; } } : {}),
   ...(ALERTS_URL && ENABLED.includes("renfe") ? { alerts: async () => (await alerts("renfe:65000")).ok } : {}),
 });
-createApp(db, livePlatforms(REALTIME_URL), delays, arrivals, alerts, check).listen(PORT, () => { console.log(`Railboard en http://localhost:${PORT}`); warm(); });
+createApp(db, livePlatforms(REALTIME_URL), delays, arrivals, alerts, check).listen(PORT, () => { console.log(`Railboard Departures en http://localhost:${PORT}`); warm(); });
 
 // La importación va en otro proceso: no bloquea las consultas y usa su propia transacción.
 if (IMPORT_HOURS > 0) {
