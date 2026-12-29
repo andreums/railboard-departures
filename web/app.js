@@ -7,7 +7,7 @@ import { refreshRows, rowContent } from "./rows.js";
 import { icon } from "./icons.js";
 import { installButton } from "./install.js";
 import { zoneOf } from "./zones.js";
-import { fetchArrivals, fetchDelays, liveOf, mergeArrivals, withDelays } from "./live.js";
+import { fetchArrivals, fetchDelays, fetchStation, liveOf, mergeArrivals, withDelays, withStation } from "./live.js";
 import { feedBadge, feedKind, feedState, modeIcon } from "./status.js";
 import { goingTo, nearest, recent, search, stationList, visited } from "./search.js";
 
@@ -108,7 +108,7 @@ const savedNotice = (savedAt) => savedAt && h("p", { class: "notice", role: "sta
 async function paintPlatforms(container, stationId) {
   const platforms = await fetchPlatforms(stationId);
   for (const el of container.querySelectorAll(".via")) {
-    const p = platformOf(platforms, { tripId: el.dataset.trip, time: el.dataset.time }) ?? el.dataset.planned;
+    const p = el.dataset.confirmed ? el.dataset.planned : platformOf(platforms, { tripId: el.dataset.trip, time: el.dataset.time }) ?? el.dataset.planned;
     el.textContent = !p ? "" : el.classList.contains("bare") ? p : `Vía ${p}`;
   }
 }
@@ -194,11 +194,11 @@ function favoriteBlock(fav) {
       const date = today(zoneOf(fav.id));
       const { data, savedAt } = await dayTimetable(fav.id, date);
       const kind = feedKind(fav.id);
-      const delays = kind === "delays" && !savedAt ? await fetchDelays(fav.id) : null;
-      const found = fromInstant({ ...data, departures: withDelays(data.departures, delays ?? {}) }, Date.now());
+      const [delays, adif] = kind === "delays" && !savedAt ? await Promise.all([fetchDelays(fav.id), fetchStation(fav.id)]) : [null, null];
+      const found = fromInstant({ ...data, departures: withStation(withDelays(data.departures, delays ?? {}), adif) }, Date.now());
       const arrivals = kind === "arrivals" && !savedAt ? await fetchArrivals(fav.id) : null;
       const departures = mergeArrivals(found.departures, arrivals);
-      const state = feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt) });
+      const state = feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt), adif });
       const status = departures.length ? "ok" : found.status;
       body.replaceChildren(...[feedBadge(state, timeNow(zoneOf(fav.id))), savedNotice(savedAt), departures.length ? departureRows(departures.slice(0, 3), "/?inicio=1") : h("p", { class: "dim" }, emptyText(status, date))].filter(Boolean));
       paintPlatforms(body, fav.id);
@@ -256,9 +256,9 @@ function station(id, params) {
       save.onclick = () => { setFavorite(data.station, !isFavorite(id)); paint(); };
       paint();
       const kind = feedKind(id);
-      const delays = kind === "delays" && !savedAt ? await fetchDelays(id) : null;
+      const [delays, adif] = kind === "delays" && !savedAt ? await Promise.all([fetchDelays(id), chosen ? null : fetchStation(id)]) : [null, null];
       if (n !== render) return;
-      const found = fromInstant({ ...data, departures: withDelays(data.departures, delays ?? {}) }, chosen ? instant(date, time, zoneOf(id)) : Date.now());
+      const found = fromInstant({ ...data, departures: withStation(withDelays(data.departures, delays ?? {}), adif) }, chosen ? instant(date, time, zoneOf(id)) : Date.now());
       const arrivals = kind === "arrivals" && !chosen && !savedAt ? await fetchArrivals(id) : null;
       if (n !== render) return;
       departures = mergeArrivals(found.departures, arrivals);
@@ -273,7 +273,7 @@ function station(id, params) {
           filter();
         } }, badge(name, color))));
       body.replaceChildren(...[
-        feedBadge(feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt), later: chosen }), timeNow(zone)),
+        feedBadge(feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt), later: chosen, adif }), timeNow(zone)),
         h("p", { class: "dim" }, `${data.station.operator} · ${longDate(date)}`),
         savedNotice(savedAt),
         departures.length ? list : h("p", { class: "notice" }, emptyText(status, date)),

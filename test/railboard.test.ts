@@ -21,6 +21,8 @@ import { stationIndex } from "../src/queries.ts";
 import { liveArrivals, parseArrivals } from "../src/arrivals.ts";
 import { mergeArrivals } from "../web/live.js";
 import { liveDelays, parseDelays } from "../src/delays.ts";
+import { liveAdif } from "../src/adif.ts";
+import { withStation } from "../web/live.js";
 import { feedKind, feedState } from "../web/status.js";
 import { withDelays } from "../web/live.js";
 import { platformOf } from "../web/platforms.js";
@@ -332,4 +334,26 @@ test("tiempo real: se distingue en directo, caído, sin datos y solo horario", a
   const stale = liveDelays(db, [{ source: "renfe", url: "http://x" }], (async () => new Response(JSON.stringify({ header: { timestamp: "1" }, entity: [] }))) as typeof fetch, () => now);
   assert.deepEqual(await stale(), { trips: {}, live: [] });
   assert.equal(withDelays([{ tripId: "renfe:t", time: "2026-12-28T10:05:00+01:00" }], { "renfe:t": { delay: 0 } }, now)[0].ontime, true);
+});
+
+test("panel de Adif: se lee por SignalR y manda sobre el horario solo si la hora coincide", async () => {
+  const trains = [{ technical_number_out: "019806", departure_time: "2026-12-28T10:05:00+01:00", delay_out: 4, platform: "9" },
+    { technical_number_out: "20001", departure_time: "2026-12-28T10:10:00+01:00", delay_out: 0, platform: "" }];
+  class Socket {
+    onopen?: () => void; onmessage?: (e: { data: string }) => void; onerror?: () => void; onclose?: () => void;
+    constructor() { queueMicrotask(() => this.onopen!()); }
+    send(raw: string) {
+      const m = JSON.parse(raw.slice(0, -1));
+      if (m.protocol) this.onmessage!({ data: "{}\x1e" });
+      if (m.target === "GetLastMessage") this.onmessage!({ data: JSON.stringify({ type: 1, target: "ReceiveMessage", arguments: [JSON.stringify({ trains })] }) + "\x1e" });
+    }
+    close() {}
+  }
+  const ask = liveAdif("wss://x", () => true, Socket as unknown as typeof WebSocket);
+  const got = await ask("renfe:65000");
+  assert.deepEqual(got!["19806"], { time: "2026-12-28T10:05:00+01:00", delay: 240, platform: "9" });
+  assert.equal(await ask("fgc:PC"), null);
+  const [late, other] = withStation([{ tripId: "renfe:4061L19806C1", time: "2026-12-28T10:05:00+01:00", platform: "2" },
+    { tripId: "renfe:4061L20001C1", time: "2026-12-29T10:10:00+01:00" }], got);
+  assert.deepEqual([late.platform, late.late, late.confirmed, other.ontime], ["9", 4, true, undefined]);
 });

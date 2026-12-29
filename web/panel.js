@@ -3,7 +3,7 @@ import { fromInstant } from "./cache.js";
 import { fetchPlatforms, platformOf } from "./platforms.js";
 import { mountTft } from "./tft.js";
 import { zoneOf } from "./zones.js";
-import { fetchArrivals, fetchDelays, mergeArrivals, withDelays } from "./live.js";
+import { fetchArrivals, fetchDelays, fetchStation, mergeArrivals, withDelays, withStation } from "./live.js";
 import { mountSolari } from "./solari/board.js";
 import { feedBadge, feedKind, feedState } from "./status.js";
 
@@ -13,14 +13,14 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
   if (solari) { area.className = "solari-area"; strip.className = "solari-feed"; host.replaceChildren(strip, area); }
   const board = solari ? mountSolari(area, { pick }) : mountTft(host, { pick, zone: zoneOf(id) });
   const kind = feedKind(id);
-  let days = [], station = "", savedAt = null, failed = "", fetched = 0, date = "", alive = true, busy = false, platforms = {}, delays, arrivals, asked = 0, checked = "", badged = "";
+  let days = [], station = "", savedAt = null, failed = "", fetched = 0, date = "", alive = true, busy = false, platforms = {}, delays, arrivals, adif = null, asked = 0, checked = "", badged = "";
 
   function paint() {
     const list = [], now = Date.now() - 30000;
-    for (const data of days) list.push(...fromInstant({ ...data, departures: withDelays(data.departures, savedAt ? {} : delays ?? {}) }, now).departures);
+    for (const data of days) list.push(...fromInstant({ ...data, departures: withStation(withDelays(data.departures, savedAt ? {} : delays ?? {}), savedAt ? null : adif) }, now).departures);
     const direct = savedAt ? [] : (arrivals ?? []).filter((a) => Date.parse(a.time) >= now);
     list.splice(0, list.length, ...mergeArrivals(list, direct));
-    const known = list.map((d) => ({ ...d, platform: platformOf(platforms, d) ?? d.platform }));
+    const known = list.map((d) => ({ ...d, platform: d.confirmed ? d.platform : platformOf(platforms, d) ?? d.platform }));
     // El Solari enseña la hora prevista; el TFT mantiene la programada y dice cuánto se retrasa.
     const ordered = [...known].sort((a, b) => Date.parse(a.expected ?? a.time) - Date.parse(b.expected ?? b.time));
     const shown = ordered.map((d) => (d.cancelled ? { ...d, destination: `SUPRIMIDO ${d.destination}` } : d.expected ? { ...d, time: d.expected } : d));
@@ -28,7 +28,7 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
     const warning = failed ? "Sin conexión" : !days.length ? "Cargando…"
       : !list.length ? (days[0].status === "out_of_coverage" ? "Sin horario publicado" : "No quedan salidas")
       : savedAt ? `Sin conexión: datos guardados del ${stamp(savedAt)}` : "";
-    const state = feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt) });
+    const state = feedState(kind, kind === "arrivals" ? arrivals : delays, { saved: Boolean(savedAt), adif });
     if (solari && `${state} ${checked}` !== badged) { badged = `${state} ${checked}`; strip.replaceChildren(feedBadge(state, checked)); }
     board.setFrame({ list: solari ? shown : known, station, warning, state, checked });
   }
@@ -58,11 +58,12 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
 
   async function refreshPlatforms() {
     asked = Date.now();
-    const [next, late, soon] = await Promise.all([fetchPlatforms(id), kind === "delays" ? fetchDelays(id) : null, fetchArrivals(id)]);
+    const [next, late, soon, station_] = await Promise.all([fetchPlatforms(id), kind === "delays" ? fetchDelays(id) : null, fetchArrivals(id), fetchStation(id)]);
     if (!alive) return;
     platforms = next;
     delays = late;
     arrivals = soon;
+    adif = station_;
     checked = new Date().toLocaleTimeString("es-ES", { timeZone: zoneOf(id), hour: "2-digit", minute: "2-digit" });
     paint();
   }

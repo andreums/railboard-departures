@@ -1,37 +1,46 @@
 # Railboard
 
-Consulta de horarios programados de Renfe Cercanías desde el móvil. Especificación en `openspec/changes/add-railboard-mvp/`.
+Horarios de tren, metro y tranvía en el móvil, con tiempo real donde lo hay. Publicado en https://horarios.andresmartinezsoto.eu.
 
-Fuentes y licencias en `docs/fuentes.md`. El panel Solari (`web/solari/`) deriva de [destinoteca](https://github.com/oierlauzi/destinoteca), MIT (`web/solari/LICENSE`); los colores de línea vienen del Railboard anterior.
+- Buscador local, estaciones cercanas y favoritas.
+- Panel a pantalla completa estilo monitor actual (TFT) o de paletas (Solari).
+- Recorrido de cada tren como línea de tiempo.
+- Indica si hay tiempo real, si ha fallado o si es solo horario.
+- Instalable como app y usable sin conexión con lo ya consultado.
 
-Requiere Node 22.13 o posterior. Sin dependencias que instalar.
+## Cobertura
+
+| Operador | Código | Tiempo real |
+|---|---|---|
+| Renfe Cercanías | `renfe` | Retrasos, supresiones y vías |
+| Renfe AVE y Larga Distancia | `renfeld` | Retrasos, supresiones y vías |
+| Metrovalencia | `metrovalencia` | Próximos trenes |
+| FGC, TRAM d'Alacant, Euskotren, Metro Bilbao | `fgc`, `tramalacant`, `euskotren`, `metrobilbao` | — |
+| Metro Ligero de Madrid, Metro de Lisboa, SNCF | `metroligero`, `metrolisboa`, `sncf` | — |
+
+## Puesta en marcha
+
+Requiere Node 22.13 o posterior. No hay nada que instalar.
 
 ```sh
-npm run import                 # descarga el GTFS de Renfe e importa
+npm run import                 # descarga e importa los operadores activos
 npm run import -- ruta.zip     # o desde un zip o directorio local
 npm start                      # http://localhost:5180
 npm test
 ```
 
-Datos de prueba (cubren del 1/12/2026 al 30/4/2027): `npm run import -- test/fixtures/gtfs`.
+Datos de prueba: `npm run import -- test/fixtures/gtfs`. Para probar varios operadores: `RAILBOARD_SOURCES=renfe,metrovalencia npm run import`.
 
-| Variable | Por defecto |
-|---|---|
-| `PORT` | 5180 |
-| `RAILBOARD_DB` | `data/railboard.db` |
-| `RAILBOARD_FEED` | zip de Cercanías en `ssl.renfe.com` |
-| `RAILBOARD_IMPORT_HOURS` | 0 (sin importación automática) |
-| `RAILBOARD_SOURCES` | `renfe`; operadores a importar, separados por comas (`renfe,fgc`) |
-| `RAILBOARD_REALTIME` | posiciones de trenes de `gtfsrt.renfe.com`, para las vías; vacía las desactiva |
+## Documentación
 
-Para instalarla en un móvil hace falta servirla por HTTPS.
-
-## Publicación
-
-`./despliegue/subir.sh` publica en https://horarios.andresmartinezsoto.eu (contenedor `railboard-horarios`, puerto local 8090, importación cada 24 h). El sitio Apache (`despliegue/apache.conf`) y el certificado se instalan una vez.
+- [Arquitectura](ARCHITECTURE.md)
+- [API](docs/API.md)
+- [Operación y despliegue](docs/OPERACION.md)
+- [Contribuir](CONTRIBUTING.md)
+- [Fuentes y condiciones de los datos](docs/fuentes.md)
 
 ## Licencia
 
-Los iconos son de [Lucide](https://lucide.dev), licencia ISC ([texto](web/icons.LICENSE)).
+Código bajo [MIT](LICENSE). `web/solari/` deriva de [destinoteca](https://github.com/oierlauzi/destinoteca) y conserva su [licencia](web/solari/LICENSE). Los iconos son de [Lucide](https://lucide.dev), ISC ([texto](web/icons.LICENSE)).
 
-El código está bajo licencia [MIT](LICENSE). `web/solari/` deriva de destinoteca y conserva su licencia ([Solari](web/solari/LICENSE)). Los horarios no forman parte del repositorio: son de Renfe y de Ferrocarrils de la Generalitat de Catalunya, con licencia CC BY 4.0.
+Los datos no forman parte del repositorio ni de su licencia: cada uno es de su operador, con las condiciones de [docs/fuentes.md](docs/fuentes.md). Proyecto no oficial, sin relación con ningún operador.

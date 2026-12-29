@@ -10,6 +10,7 @@ const TEXT = {
   wait: ["radio", "Tiempo real", "consultando…"],
   delays: ["radio", "En tiempo real", "retrasos y supresiones"],
   arrivals: ["radio", "En tiempo real", "próximos trenes"],
+  adif: ["radio", "En tiempo real", "vías y retrasos de Adif"],
   quiet: ["radio", "En tiempo real", "ningún tren en directo ahora"],
   down: ["wifi-off", "Sin tiempo real ahora", "la fuente no responde"],
   saved: ["wifi-off", "Sin conexión", "datos guardados"],
@@ -17,13 +18,14 @@ const TEXT = {
   none: ["calendar", "Solo horario programado", "sin datos en tiempo real"],
   unknown: ["calendar", "Horario programado", "sin datos en directo de este tren"],
 };
-const TONE = { delays: "on", arrivals: "on", quiet: "on", down: "off", saved: "off" };
+const TONE = { adif: "on", delays: "on", arrivals: "on", quiet: "on", down: "off", saved: "off" };
 
 /** `data` es lo que devolvió la fuente: undefined mientras se consulta y null si ha fallado. */
-export function feedState(kind, data, { saved = false, later = false } = {}) {
+export function feedState(kind, data, { saved = false, later = false, adif = null } = {}) {
   if (saved) return "saved";
   if (!kind) return "none";
   if (later) return "later";
+  if (adif) return "adif";
   if (data === undefined) return "wait";
   if (data === null) return "down";
   return kind === "arrivals" && !data.length ? "quiet" : kind;

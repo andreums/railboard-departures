@@ -5,6 +5,7 @@ import { gzipSync } from "node:zlib";
 import { departures, hasData, loadedSources, searchStations, stationIndex, tripDetail, updatedDates } from "./queries.ts";
 import { isDate } from "./time.ts";
 import type { Platforms } from "./platforms.ts";
+import type { Adif } from "./adif.ts";
 import type { Delays } from "./delays.ts";
 import type { Arrivals } from "./arrivals.ts";
 
@@ -26,7 +27,7 @@ function json(res: ServerResponse, status: number, body: unknown) {
   res.end(gzip ? gzipSync(text) : text);
 }
 
-export function createApp(db: DatabaseSync, platforms: Platforms = async () => ({}), delays: Delays = async () => ({ trips: {}, live: [] }), arrivals: Arrivals = async () => null) {
+export function createApp(db: DatabaseSync, platforms: Platforms = async () => ({}), delays: Delays = async () => ({ trips: {}, live: [] }), arrivals: Arrivals = async () => null, adif: Adif = async () => null) {
   return createServer(async (req, res) => {
     try {
       if (req.method !== "GET" && req.method !== "HEAD") return json(res, 405, { error: "method_not_allowed" });
@@ -54,6 +55,11 @@ export function createApp(db: DatabaseSync, platforms: Platforms = async () => (
         if (m) {
           const found = await arrivals(decodeURIComponent(m[1]));
           return json(res, 200, { arrivals: found ?? [], ok: found !== null });
+        }
+        m = /^\/api\/stations\/([^/]+)\/adif$/.exec(path);
+        if (m) {
+          const trains = await adif(decodeURIComponent(m[1]));
+          return json(res, 200, { trains: trains ?? {}, ok: trains !== null });
         }
         m = /^\/api\/trips\/([^/]+)$/.exec(path);
         if (m) {

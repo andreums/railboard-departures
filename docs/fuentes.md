@@ -80,3 +80,5 @@ Retrasos y supresiones de Renfe: gtfsrt.renfe.com/trip_updates.json (Cercanías)
 Llegadas en directo de Metrovalencia: www.metrovalencia.es/wp-admin/admin-ajax.php (acción info-estacion). Es la consulta interna de su web, sin condiciones publicadas; como mucho una petición por estación cada 30 s. `RAILBOARD_ARRIVALS=""` la desactiva.
 
 Colores de línea: los del GTFS de cada operador; Cercanías, la tabla del Railboard anterior; Metrovalencia, los iconos de su web; larga distancia y SNCF, paleta propia (src/line-colors.ts).
+
+Panel de Adif (vías, retrasos y supresiones por estación): `wss://info.adif.es/InfoStation`, el canal SignalR de sus propias pantallas. No es una API publicada y sus condiciones de reutilización no están confirmadas. Una consulta por estación cada 30 s como mucho; `RAILBOARD_ADIF=""` la desactiva.

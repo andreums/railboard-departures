@@ -26,7 +26,7 @@ export function rowContent(d) {
   const when = el("span", `slot${d.cancelled ? " gone" : d.late ? " late" : d.live || d.ontime ? " on" : ""}`, time,
     el("span", "delay", d.cancelled ? "Suprimido" : d.late ? `+${d.late} min` : d.live ? "en directo" : d.ontime ? "en hora" : ""));
   const via = el("span", "via bare", String(d.platform ?? ""));
-  Object.assign(via.dataset, { trip: d.tripId, time: d.time, planned: d.platform ?? "" });
+  Object.assign(via.dataset, { trip: d.tripId, time: d.time, planned: d.platform ?? "", confirmed: d.confirmed ? "1" : "" });
   return [when,
     el("span", "main",
       el("span", "dest", badge(d.line, d.color), el("span", "", d.destination)),
