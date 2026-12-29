@@ -1,8 +1,7 @@
 // Guarda la carcasa de la aplicación. Los horarios los guarda la propia app (cache.js).
-const CACHE = "railboard-v26";
-const SHELL = ["/", "/app.js", "/cache.js", "/styles.css", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/badges.js", "/panel.js", "/frame.js", "/platforms.js", "/tft.js", "/rows.js", "/icons.js", "/search.js", "/zones.js", "/live.js", "/timeline.js", "/board-mobile.js",
-  ...["board", "def", "drum", "geometry", "render", "svg", "ticker", "words"].map((n) => `/solari/${n}.js`),
-  ...["def", "defects", "font", "geometry", "labels", "marquee", "proportional", "render", "svg", "ticker"].map((n) => `/led/${n}.js`)];
+const CACHE = "railboard-v28";
+const SHELL = ["/", "/app.js", "/cache.js", "/styles.css", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/badges.js", "/panel.js", "/platforms.js", "/tft.js", "/rows.js", "/icons.js", "/search.js", "/zones.js", "/live.js", "/timeline.js",
+  ...["board", "def", "drum", "geometry", "render", "svg", "ticker", "words"].map((n) => `/solari/${n}.js`)];
 
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(

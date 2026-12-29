@@ -359,8 +359,8 @@ function panel(id) {
   const host = h("div", { class: "board" });
   const full = document.documentElement.requestFullscreen &&
     h("button", { onclick: () => document.documentElement.requestFullscreen().catch(() => {}) }, icon("maximize"), "Completa");
-  // TFT por defecto; el LED se recuerda si se elige.
-  const STYLES = { tft: "TFT", led: "LED", solari: "Solari" }, names = Object.keys(STYLES);
+  // TFT por defecto; el Solari se recuerda si se elige.
+  const STYLES = { tft: "TFT", solari: "Solari" }, names = Object.keys(STYLES);
   let style = "tft";
   try { if (names.includes(localStorage.getItem("panel"))) style = localStorage.getItem("panel"); } catch { /* sin almacenamiento */ }
   const following = names[(names.indexOf(style) + 1) % names.length];

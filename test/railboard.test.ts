@@ -12,10 +12,7 @@ import { departures, searchStations, tripDetail } from "../src/queries.ts";
 import { serviceOrigin, toIso } from "../src/time.ts";
 import { badgeSvg, inkOn } from "../web/badges.js";
 import { fromInstant, loadDay, saveDay } from "../web/cache.js";
-import { boardFrame, placeText } from "../web/frame.js";
 import { livePlatforms, parsePlatforms } from "../src/platforms.ts";
-import { rowAt } from "../web/led/geometry.js";
-import { fields, mobileRowAt, rowsFor } from "../web/board-mobile.js";
 import { progress, progressText } from "../web/timeline.js";
 import { eta, trainNumber } from "../web/rows.js";
 import { solariFrame, solariPlace, solariRows } from "../web/solari/board.js";
@@ -142,24 +139,12 @@ test("color por núcleo y línea, con texto legible", () => {
   assert.match(badgeSvg("<x>", "rojo"), /&lt;x&gt;/);
 });
 
-test("panel: siete filas, nombres largos y sin vía ni estado", () => {
-  const f = boardFrame([{ time: "2026-12-28T21:20:00+01:00", destination: "L'Alcúdia de Crespins", line: "C2" }], "horario programado");
-  assert.equal(f.rows.length, 7);
-  assert.deepEqual(f.rows[0], { time: "21:20", place: placeText("L'Alcúdia de Crespins"), train: "CERCANIAS C2", platform: "", remarks: "" });
-  assert.match(f.rows[0].place, /^L'ALCUDIA/);
-  assert.equal(f.rows[1].time, "");
-  assert.equal(placeText("València-Estació del Nord"), "VALENCIA NORD");
-  assert.ok(placeText("Madrid-Chamartín-Clara Campoamor").length <= 18);
-  assert.equal(f.wide, "HORARIO PROGRAMADO");
-});
-
 test("los módulos de web se sirven y están en la carcasa del service worker", async () => {
   const sw = readFileSync(new URL("../web/sw.js", import.meta.url), "utf8");
-  const names = [...readdirSync(new URL("../web", import.meta.url)).filter((f) => f.endsWith(".js") && f !== "sw.js"),
-    ...readdirSync(new URL("../web/led", import.meta.url)).filter((f) => f.endsWith(".js")).map((f) => `led/${f}`)];
+  const names = readdirSync(new URL("../web", import.meta.url)).filter((f) => f.endsWith(".js") && f !== "sw.js");
   for (const n of names) {
     assert.equal((await fetch(`${base}/${n}`)).status, 200, n);
-    assert.ok(sw.includes(n.startsWith("led/") ? `"${n.slice(4, -3)}"` : `"/${n}"`), `${n} falta en SHELL`);
+    assert.ok(sw.includes(`"/${n}"`), `${n} falta en SHELL`);
   }
 });
 
@@ -175,15 +160,6 @@ test("vías en tiempo real: por parada y viaje, y solo si el dato es reciente", 
   assert.deepEqual(await livePlatforms("x", (async () => { throw new Error("caída"); }) as typeof fetch)("renfe:VAL"), {});
   assert.equal(platformOf({ "renfe:T1": "4" }, { tripId: "renfe:T1", time: "2026-12-28T10:20:00+01:00" }, now), "4");
   assert.equal(platformOf({ "renfe:T1": "4" }, { tripId: "renfe:T1", time: "2026-12-29T10:00:00+01:00" }, now), null);
-});
-
-test("tablero móvil: todo cabe en 18 caracteres y se ajustan las filas al alto", () => {
-  const row = { time: "21:45", train: "CERCANIAS C4A", platform: "4B", place: "GANDIA" };
-  assert.deepEqual(fields(row).map((f) => f[2]), ["21:45", "C4A", "VIA 4B", "GANDIA"]);
-  for (const [col, chars] of fields(row)) assert.ok(col + chars <= 18);
-  assert.equal(rowsFor(390, 740), 7);
-  assert.equal(rowsFor(390, 500), 4);
-  assert.deepEqual([mobileRowAt(10), mobileRowAt(45), mobileRowAt(75), rowAt(30), rowAt(70), rowAt(86)], [-1, 0, 1, -1, 0, 1]);
 });
 
 test("línea de tiempo: dónde está el tren según el horario", () => {

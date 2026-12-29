@@ -77,7 +77,7 @@ const COLUMNS                                                 = {
 
 export const TITLES                          = { salidas: 'SALIDAS', largo: 'SALIDAS LARGO RECORRIDO', cercanias: 'CERCANIAS' };
 /** Every board photographed has eight rows. */
-export const DEFAULT_ROWS                          = { salidas: 16, largo: 8, cercanias: 8 };
+export const DEFAULT_ROWS                          = { salidas: 40, largo: 8, cercanias: 8 };
 
 const FRAME = { side: 6, title: 13, bottom: 7 };
 const INNER = { side: 5, legends: 11.5, bottom: 4 };

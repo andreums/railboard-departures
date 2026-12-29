@@ -2,7 +2,7 @@
 
 ### Requirement: Panel de salidas programadas
 
-Railboard SHALL mostrar las próximas salidas de una estación en un panel de estación, TFT por defecto, LED o paletas Solari a elección, indicando que son horarios programados y sin inventar vía ni estado del tren.
+Railboard SHALL mostrar las próximas salidas de una estación en un panel de estación, TFT por defecto o paletas Solari a elección, indicando que son horarios programados y sin inventar vía ni estado del tren.
 
 #### Scenario: Abrir el panel
 - **WHEN** el usuario pulsa «Panel» en una estación

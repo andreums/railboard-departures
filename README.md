@@ -2,7 +2,7 @@
 
 Consulta de horarios programados de Renfe Cercanías desde el móvil. Especificación en `openspec/changes/add-railboard-mvp/`.
 
-Fuentes y licencias en `docs/fuentes.md`. El panel LED (`web/led/`) deriva de [destinoteca](https://github.com/oierlauzi/destinoteca), MIT (`web/led/LICENSE`); los colores de línea vienen del Railboard anterior.
+Fuentes y licencias en `docs/fuentes.md`. El panel Solari (`web/solari/`) deriva de [destinoteca](https://github.com/oierlauzi/destinoteca), MIT (`web/solari/LICENSE`); los colores de línea vienen del Railboard anterior.
 
 Requiere Node 22.13 o posterior. Sin dependencias que instalar.
 
@@ -34,4 +34,4 @@ Para instalarla en un móvil hace falta servirla por HTTPS.
 
 Los iconos son de [Lucide](https://lucide.dev), licencia ISC ([texto](web/icons.LICENSE)).
 
-El código está bajo licencia [MIT](LICENSE). `web/led/` y `web/solari/` derivan de destinoteca y conservan su licencia ([LED](web/led/LICENSE), [Solari](web/solari/LICENSE)). Los horarios no forman parte del repositorio: son de Renfe y de Ferrocarrils de la Generalitat de Catalunya, con licencia CC BY 4.0.
+El código está bajo licencia [MIT](LICENSE). `web/solari/` deriva de destinoteca y conserva su licencia ([Solari](web/solari/LICENSE)). Los horarios no forman parte del repositorio: son de Renfe y de Ferrocarrils de la Generalitat de Catalunya, con licencia CC BY 4.0.

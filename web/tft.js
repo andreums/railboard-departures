@@ -8,7 +8,7 @@ const el = (tag, cls, ...children) => {
   return node;
 };
 
-export function mountTft(host, _initial, { pick, zone = "Europe/Madrid" }) {
+export function mountTft(host, { pick, zone = "Europe/Madrid" }) {
   let drawn = "";
   const where = el("div", "tft-where"), clock = el("div", "tft-clock"), note = el("div", "tft-note"), rows = el("div", "tft-rows");
   host.replaceChildren(el("div", "tft", el("div", "tft-head", el("h1", "", "Salidas"), where, clock), note, rows));
@@ -24,7 +24,7 @@ export function mountTft(host, _initial, { pick, zone = "Europe/Madrid" }) {
   resize.observe(rows);
 
   return {
-    setFrame(_led, { list, station, warning, live, direct }) {
+    setFrame({ list, station, warning, live, direct }) {
       where.replaceChildren(station, el("small", "", live ? "Con retrasos en tiempo real" : direct ? "Con llegadas en directo" : "Horario programado"));
       note.hidden = !warning;
       note.textContent = warning;
@@ -42,7 +42,6 @@ export function mountTft(host, _initial, { pick, zone = "Europe/Madrid" }) {
       rows.scrollTop = top;
       refreshRows(rows);
     },
-    setOptions() {},
     destroy() { clearInterval(timer); resize.disconnect(); host.replaceChildren(); },
   };
 }

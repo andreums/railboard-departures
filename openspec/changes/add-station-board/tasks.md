@@ -15,6 +15,7 @@
 - [x] 2.9 Panel Solari de paletas con refresco fila a fila.
 - [x] 2.10 Iconos Lucide y navegación móvil: barra inferior, «atrás» en la cabecera y controles del panel.
 - [x] 2.11 Buscador local con líneas y cercanas, recientes y filtro por destino.
+- [x] 2.12 Retirado el panel LED y su renderizador.
 
 ## 3. Despliegue
 

@@ -22,7 +22,7 @@ export function solariPlace(name) {
 /** Filas que llenan un hueco sin estrechar el panel. */
 export function solariRows(width, height) {
   const { width: w, height: h } = boardBox("salidas", 1);
-  return Math.max(3, Math.min(16, 1 + Math.floor((height * (w / width) - h) / ROW_PITCH)));
+  return Math.max(3, Math.min(40, 1 + Math.floor((height * (w / width) - h) / ROW_PITCH)));
 }
 
 export function solariFrame(list, rows, now = Date.now()) {
@@ -35,18 +35,26 @@ export function solariFrame(list, rows, now = Date.now()) {
   return { rows: out };
 }
 
-export function mountSolari(host, _initial, { pick }) {
+export function mountSolari(host, { pick }) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ticker = new FrameTicker();
   let board = null, rows = 0, list = [], note = "";
 
+  /** Las filas llenan el alto; el resto, menos de una fila, se reparte estirando. Apaisado no se deforma. */
+  function fill() {
+    const box = boardBox("salidas", rows);
+    const stretch = (host.clientHeight / host.clientWidth) / (box.height / box.width);
+    host.querySelector("svg")?.setAttribute("preserveAspectRatio", stretch > 0.9 && stretch < 1.12 ? "none" : "xMidYMid meet");
+  }
+
   function build() {
     const next = solariRows(host.clientWidth || 390, host.clientHeight || 700);
-    if (next === rows) return;
+    if (next === rows) return fill();
     rows = next;
     board?.destroy();
     board = mount("salidas", host, { ...DEFAULT_OPTIONS, rows, animate: !still, speed: SPEED }, { ticker }, {});
     board.setFrame(solariFrame(list, rows));
+    fill();
   }
 
   const tap = (e) => {
@@ -62,13 +70,12 @@ export function mountSolari(host, _initial, { pick }) {
   build();
 
   return {
-    setFrame(_led, data) {
+    setFrame(data) {
       list = data.list;
       note = data.warning;
       host.setAttribute("aria-description", note);
       board.setFrame(solariFrame(list, rows));
     },
-    setOptions() {},
     destroy() { resize.disconnect(); host.removeEventListener("click", tap); board?.destroy(); host.replaceChildren(); },
   };
 }
