@@ -480,6 +480,12 @@ document.addEventListener("click", (e) => {
   else go(a.getAttribute("href"));
 });
 addEventListener("popstate", route);
+// Respuesta háptica: un toque corto; doble al guardar o quitar una estación. Safari (iPhone) no la admite.
+// En captura, antes de que la pulsación repinte la pantalla.
+document.addEventListener("click", (e) => {
+  const touched = e.target.closest("a[href], button, summary");
+  if (touched) navigator.vibrate?.(touched.matches(".head .iconic") ? [15, 60, 15] : 10);
+}, true);
 // Al volver a la app, «Ahora» tiene que ser la hora actual.
 document.addEventListener("visibilitychange", () => {
   const q = new URLSearchParams(location.search);
