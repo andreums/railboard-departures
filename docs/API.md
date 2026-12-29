@@ -12,7 +12,6 @@ Solo lectura (`GET`), JSON. La usa la propia app; no hay compromiso de estabilid
 | `/api/delays` | `trips` (retraso en segundos o `cancelled`) y `live` (operadores cuya fuente responde) |
 | `/api/stations/{id}/platforms` | `platforms`: vía por viaje (Cercanías) |
 | `/api/stations/{id}/arrivals` | `arrivals` de Metrovalencia y `ok` |
-| `/api/stations/{id}/adif` | `trains` por número (hora, retraso en segundos, vía, `cancelled`) y `ok` |
 
 `ok: false` significa que no hay tiempo real ahora, que no es lo mismo que una lista vacía.
 

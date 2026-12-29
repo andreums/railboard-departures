@@ -7,7 +7,8 @@ import { refreshRows, rowContent } from "./rows.js";
 import { icon } from "./icons.js";
 import { installButton } from "./install.js";
 import { zoneOf } from "./zones.js";
-import { fetchArrivals, fetchDelays, fetchStation, liveOf, mergeArrivals, withDelays, withStation } from "./live.js";
+import { fetchArrivals, fetchDelays, liveOf, mergeArrivals, withDelays, withStation } from "./live.js";
+import { fetchStation } from "./adif.js";
 import { feedBadge, feedKind, feedState, modeIcon } from "./status.js";
 import { goingTo, nearest, recent, search, stationList, visited } from "./search.js";
 

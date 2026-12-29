@@ -12,9 +12,10 @@
 | `RAILBOARD_REALTIME` | Posiciones de Renfe (vías); vacía las desactiva |
 | `RAILBOARD_DELAYS`, `RAILBOARD_DELAYS_LD` | Retrasos de Renfe; vacías los desactivan |
 | `RAILBOARD_ARRIVALS` | Consulta de Metrovalencia; vacía la desactiva |
-| `RAILBOARD_ADIF` | Panel de Adif; vacía lo desactiva |
 
 Para instalar la app en un móvil hay que servirla por HTTPS.
+
+El panel de Adif lo consulta el navegador: se desactiva dejando `ADIF_URL` vacía en `web/adif.js`. La cabecera `Content-Security-Policy` debe permitir `connect-src wss://info.adif.es`.
 
 ## Publicar
 
@@ -23,6 +24,8 @@ Para instalar la app en un móvil hay que servirla por HTTPS.
 ```
 
 Pasa las pruebas, copia `package.json`, `src/`, `web/` y `despliegue/` por `rsync` y reconstruye el contenedor `railboard-horarios` (puerto local 8090, importación cada 24 h, datos en el volumen `datos`). El sitio Apache (`despliegue/apache.conf`) y el certificado se instalan una vez.
+
+Si cambia `despliegue/apache.conf`, aplicar antes el cambio en el sitio HTTPS del servidor (`horarios-le-ssl.conf`), validar con `apache2ctl configtest`, recargar y solo entonces publicar: el service worker guarda la página con las cabeceras que tenía.
 
 Después de publicar, comprobar que `/sw.js` sirve la versión nueva de la caché.
 

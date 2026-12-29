@@ -13,12 +13,12 @@ flowchart LR
   subgraph Servidor
     IMP[import-cli · proceso aparte] --> DB[(SQLite)]
     DB --> API[app.ts · HTTP]
-    LIVE[delays · platforms · arrivals · adif] --> API
+    LIVE[delays · platforms · arrivals] --> API
   end
   GTFS --> IMP
   RT --> LIVE
   MV --> LIVE
-  ADIF --> LIVE
+  ADIF -- conecta el navegador --> PWA
   API --> PWA[PWA en el móvil]
 ```
 
@@ -26,7 +26,7 @@ flowchart LR
 
 - **Sin dependencias.** `node:http`, `node:sqlite`, `WebSocket` y `fetch` de Node 22; TypeScript con `--experimental-strip-types`.
 - **El horario manda; el tiempo real lo corrige.** Si una fuente en directo falla, se ve el horario programado y la pantalla lo dice.
-- **Tiempo real bajo demanda.** Nada se consulta si nadie está mirando; las respuestas se comparten en memoria durante 20 o 30 segundos.
+- **Tiempo real bajo demanda.** Nada se consulta si nadie está mirando; las respuestas se guardan en memoria entre 20 y 60 segundos.
 - **La ubicación no sale del móvil.** El buscador y «cerca de mí» trabajan sobre un índice descargado.
 
 ## Servidor (`src/`)
@@ -44,7 +44,6 @@ flowchart LR
 | `delays.ts` | Retrasos y supresiones (GTFS-RT «trip updates») |
 | `platforms.ts` | Vías (GTFS-RT «vehicle positions») |
 | `arrivals.ts` | Próximos trenes de Metrovalencia |
-| `adif.ts` | Vías, retrasos y supresiones del panel de Adif |
 
 ### Importación
 
@@ -67,6 +66,7 @@ Tablas: `sources` (versión activa), `versions`, `stops`, `routes`, `trips`, `st
 | `tft.js`, `solari/` | Las dos presentaciones del panel |
 | `rows.js`, `badges.js`, `icons.js` | Filas de tren, insignias de línea, iconos |
 | `live.js` | Tiempo real sobre el horario |
+| `adif.js` | Panel de Adif: el navegador conecta directamente (el servidor recibe un 403) |
 | `status.js` | Qué tiempo real hay y cómo está |
 | `search.js`, `cache.js`, `timeline.js`, `platforms.js`, `zones.js` | Búsqueda, copia sin conexión, posición en el recorrido, vías y husos |
 | `install.js`, `sw.js` | Instalación como app y carcasa sin conexión |
@@ -84,7 +84,7 @@ El service worker guarda la carcasa (`SHELL` en `sw.js`; **hay que subir `CACHE`
 ## Decisiones y límites
 
 - Las llegadas de Metrovalencia y el panel de Adif son consultas internas de sus webs, no APIs publicadas: pueden cambiar sin aviso y sus condiciones no están confirmadas. Cada una se desactiva con una variable vacía.
-- El panel de Adif envía todos los trenes de la estación (cientos de KB); el servidor se queda con hora, retraso, vía y supresión. Las supresiones se reconocen por el texto del estado y no se han observado aún en real.
+- El panel de Adif envía todos los trenes de la estación (cientos de KB); el navegador se queda con hora, retraso, vía y supresión, y pregunta como mucho cada 60 s. Adif ve la IP de quien mira. Las supresiones llegan como `status: "cancelled"`; aún no se ha visto ninguna en real. La forma de conectar y los campos se han contrastado con la fuente `adif` de [destinoteca](https://github.com/oierlauzi/destinoteca).
 - El recorrido de un tren no usa Adif.
 - El índice de estaciones se calcula al arrancar y tras cada importación.
 

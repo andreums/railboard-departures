@@ -27,5 +27,3 @@ export const DELAY_FEEDS = [
 ];
 /** Próximos trenes de Metrovalencia; vacía la variable para desactivarlo. */
 export const ARRIVALS_URL = process.env.RAILBOARD_ARRIVALS ?? "https://www.metrovalencia.es/wp-admin/admin-ajax.php";
-/** Panel en directo de Adif (vías y retrasos en la estación); vacía la variable para desactivarlo. */
-export const ADIF_URL = process.env.RAILBOARD_ADIF ?? "wss://info.adif.es/InfoStation";

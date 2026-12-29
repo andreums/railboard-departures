@@ -66,17 +66,6 @@ export function mergeArrivals(scheduled, arrivals) {
   return [...live, ...rest].sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
 }
 
-/** El panel de Adif de esta estación, por número de tren; null si no lo hay ahora. */
-export async function fetchStation(stationId) {
-  if (!/^renfe(ld)?:/.test(stationId)) return null;
-  try {
-    const res = await fetch(`/api/stations/${encodeURIComponent(stationId)}/adif`, { signal: AbortSignal.timeout(10000) });
-    if (!res.ok) return null;
-    const { trains, ok } = await res.json();
-    return ok ? trains : null;
-  } catch { return null; }
-}
-
 /** Lo que dice Adif en la estación (vía, retraso, supresión) manda sobre lo demás. */
 export function withStation(departures, trains) {
   if (!trains) return departures;
@@ -84,8 +73,11 @@ export function withStation(departures, trains) {
     const train = trains[trainNumber(d.tripId).replace(/^0+/, "")];
     // El mismo número se repite cada día: solo vale si la hora programada coincide.
     if (!train || Math.abs(Date.parse(train.time) - Date.parse(d.time)) > 30 * 60000) return d;
+    const platform = train.platform ? { platform: train.platform, confirmed: true } : {};
+    // Sin estimación de Adif se queda lo que ya se supiera del tren.
+    if (!train.cancelled && !train.running && !train.delay) return { ...d, ...platform };
     const { late: _late, expected: _expected, ontime: _ontime, ...base } = d;
-    if (train.platform) Object.assign(base, { platform: train.platform, confirmed: true });
+    Object.assign(base, platform);
     const late = Math.round(train.delay / 60);
     return train.cancelled ? { ...base, cancelled: true } : late >= 2 ? { ...base, late, expected: shift(d.time, train.delay) } : { ...base, ontime: true };
   });

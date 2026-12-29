@@ -81,4 +81,4 @@ Llegadas en directo de Metrovalencia: www.metrovalencia.es/wp-admin/admin-ajax.p
 
 Colores de línea: los del GTFS de cada operador; Cercanías, la tabla del Railboard anterior; Metrovalencia, los iconos de su web; larga distancia y SNCF, paleta propia (src/line-colors.ts).
 
-Panel de Adif (vías, retrasos y supresiones por estación): `wss://info.adif.es/InfoStation`, el canal SignalR de sus propias pantallas. No es una API publicada y sus condiciones de reutilización no están confirmadas. Una consulta por estación cada 30 s como mucho; `RAILBOARD_ADIF=""` la desactiva.
+Panel de Adif (vías, retrasos y supresiones por estación): `wss://info.adif.es/InfoStation`, el canal SignalR de sus propias pantallas. No es una API publicada y sus condiciones de reutilización no están confirmadas. Conecta el navegador de quien mira (desde el servidor responde 403), como mucho cada 60 s por estación; `ADIF_URL = ""` en `web/adif.js` la desactiva.

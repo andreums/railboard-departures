@@ -21,7 +21,7 @@ import { stationIndex } from "../src/queries.ts";
 import { liveArrivals, parseArrivals } from "../src/arrivals.ts";
 import { mergeArrivals } from "../web/live.js";
 import { liveDelays, parseDelays } from "../src/delays.ts";
-import { liveAdif } from "../src/adif.ts";
+import { fetchStation } from "../web/adif.js";
 import { withStation } from "../web/live.js";
 import { feedKind, feedState } from "../web/status.js";
 import { withDelays } from "../web/live.js";
@@ -349,11 +349,14 @@ test("panel de Adif: se lee por SignalR y manda sobre el horario solo si la hora
     }
     close() {}
   }
-  const ask = liveAdif("wss://x", () => true, Socket as unknown as typeof WebSocket);
-  const got = await ask("renfe:65000");
+  const got = await fetchStation("renfe:65000", Socket as unknown as typeof WebSocket);
   assert.deepEqual(got!["19806"], { time: "2026-12-28T10:05:00+01:00", delay: 240, platform: "9" });
-  assert.equal(await ask("fgc:PC"), null);
+  assert.equal(await fetchStation("fgc:PC"), null);
   const [late, other] = withStation([{ tripId: "renfe:4061L19806C1", time: "2026-12-28T10:05:00+01:00", platform: "2" },
     { tripId: "renfe:4061L20001C1", time: "2026-12-29T10:10:00+01:00" }], got);
   assert.deepEqual([late.platform, late.late, late.confirmed, other.ontime], ["9", 4, true, undefined]);
+  // Un tren que aún no circula y sin retraso no se anuncia como «en hora».
+  const at = "2026-12-28T10:05:00+01:00", rows = [{ tripId: "renfe:4061L19806C1", time: at }];
+  assert.equal(withStation(rows, { "19806": { time: at, delay: 0, platform: "3" } })[0].ontime, undefined);
+  assert.equal(withStation(rows, { "19806": { time: at, delay: 0, running: true } })[0].ontime, true);
 });

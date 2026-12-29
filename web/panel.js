@@ -3,7 +3,8 @@ import { fromInstant } from "./cache.js";
 import { fetchPlatforms, platformOf } from "./platforms.js";
 import { mountTft } from "./tft.js";
 import { zoneOf } from "./zones.js";
-import { fetchArrivals, fetchDelays, fetchStation, mergeArrivals, withDelays, withStation } from "./live.js";
+import { fetchArrivals, fetchDelays, mergeArrivals, withDelays, withStation } from "./live.js";
+import { fetchStation } from "./adif.js";
 import { mountSolari } from "./solari/board.js";
 import { feedBadge, feedKind, feedState } from "./status.js";
 
@@ -69,6 +70,7 @@ export function mountPanel(host, { id, load, today, addDay, stamp, pick, style =
   }
 
   const timer = setInterval(() => {
+    if (document.hidden) return; // en segundo plano no se pide nada
     if (Date.now() - asked >= 20000) refreshPlatforms();
     if (today() !== date || Date.now() - fetched > (failed || savedAt ? 30000 : 600000)) refresh();
     else paint();
